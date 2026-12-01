@@ -25,6 +25,21 @@ export function parseSiteList(response) {
   throw new Error('Unrecognized Webflow site response; no data released');
 }
 
+export async function listAuthorizedSites(client, identity, channel) {
+  const tool = channel === 'beta' ? 'data_sites_read_tool' : 'data_sites_tool';
+  const sites = []; let offset = 0;
+  for (let page = 0; page < 100; page++) {
+    const result = parseSiteList(await client.callTool({ name: tool, arguments: {
+      ...identity, actions: [{ label: 'Read authorized sites', list_sites: { detail: 'summary', limit: 100, offset } }]
+    } }));
+    sites.push(...result.sites);
+    if (!result.pagination.hasMore) return sites;
+    if (!result.sites.length) throw new Error('Invalid pagination');
+    offset += result.sites.length;
+  }
+  throw new Error('Site listing exceeded pagination limit');
+}
+
 export async function openUpstream(provider) {
   const client = new Client({ name: 'mcp-router', version: '0.7.4' });
   const transport = new StreamableHTTPClientTransport(new URL(provider.serverUrl || WEBFLOW_URL), {
@@ -65,19 +80,7 @@ export async function openUpstream(provider) {
         }
         throw new Error('Tool discovery incomplete');
       },
-      async listSites() {
-        const sites = []; let offset = 0;
-        for (let page = 0; page < 100; page++) {
-          const result = parseSiteList(await client.callTool({ name: 'data_sites_tool', arguments: {
-            ...identity, actions: [{ label: 'Read authorized sites', list_sites: { detail: 'summary', limit: 100, offset } }]
-          } }));
-          sites.push(...result.sites);
-          if (!result.pagination.hasMore) return sites;
-          if (!result.sites.length) throw new Error('Invalid pagination');
-          offset += result.sites.length;
-        }
-        throw new Error('Site listing exceeded pagination limit');
-      },
+      listSites: () => listAuthorizedSites(client, identity, provider.channel),
       close: () => client.close()
     };
   } catch (error) { await client.close().catch(() => {}); throw error; }
