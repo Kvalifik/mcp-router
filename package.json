@@ -28,7 +28,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "jsonc-parser": "^3.3.1",
-    "lucide-react": "^1.76.0",
+    "lucide-react": "^1.83.0",
     "motion": "14.14.0",
     "quickjs-emscripten": "0.32.0",
     "radix-ui": "^1.8.1",
@@ -45,7 +45,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "44.9.3",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   },
   "license": "SEE LICENSE IN LICENSE",
   "description": "Connect multiple Webflow workspaces to your AI tools through one MCP connection, with local OAuth and per-project permissions.",
