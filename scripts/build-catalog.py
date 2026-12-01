@@ -1,6 +1,46 @@
 """Build a pinned action catalog from a reviewed Webflow tools/list snapshot."""
 import json,sys,copy
 from pathlib import Path
+if sys.argv[1]=='--refresh-0121':
+ # Reviewed Beta tool split. Retain the public operation IDs and permission checks.
+ catalog=json.loads(Path('src/catalog.json').read_text())
+ stable,beta=[{t['name']:t for t in json.load(open(f))} for f in sys.argv[2:4]]
+ def entries(tool):
+  items=tool['inputSchema']['properties']['actions']['items']
+  return {k:s for v in items.get('anyOf',items.get('oneOf',[items])) for k,s in v['properties'].items() if k!='label'}
+ def shape(value):
+  if isinstance(value,dict):return {k:shape(v) for k,v in value.items() if k!='description'}
+  if isinstance(value,list):return [shape(v) for v in value]
+  return value
+ audit='performance_audits_tool'
+ if stable[audit]!=beta[audit]:raise ValueError('Review different Stable audit definition')
+ for op in catalog:
+  tool,action=op['tool'],op['action']
+  if tool==audit:op['channels']=['stable','beta']
+  if 'beta' not in op.get('channels',['stable','beta']):continue
+  if tool in ('data_pages_tool','data_sites_tool'):
+   suffix='read' if op['mode']=='read' else 'write'
+   op['channelTools']={'beta':tool[:-5]+'_'+suffix+'_tool'}
+  if tool in ('data_releases_read_tool','data_releases_write_tool') and action=='get_branch_task_status':
+   op['channelTools']={'beta':'data_pages_read_tool'}
+   op['upstreamAlias']=True
+  name=op.get('channelTools',{}).get('beta',tool)
+  if name not in beta or 'actions' not in beta[name]['inputSchema']['properties']:continue
+  live=entries(beta[name]).get(action)
+  if live is None:continue
+  schema=copy.deepcopy(live)
+  if op['id']=='data_cms_tool.create_collection_items':
+   request=schema['properties']['request']['properties']
+   for field in [request['items']['items']['properties']['fieldData'],request['fieldData']['items']]:
+    if field['allOf'][1].pop('additionalProperties') is not False:raise ValueError('Review CMS export')
+  if op.get('upstreamAlias') and action=='create_app':del schema['properties']['site_id']
+  pinned=op.get('channelSchemas',{}).get('beta',op['schema'])
+  if shape(schema)!=shape(pinned):raise ValueError('Review changed input or targeting: '+op['id'])
+  if schema==pinned:continue
+  if op.get('channels')==['beta']:op['schema']=schema;op.pop('channelSchemas',None)
+  else:op.setdefault('channelSchemas',{})['beta']=schema
+ Path('src/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')
+ sys.exit(0)
 if sys.argv[1]=='--refresh-0120':
  import hashlib
  if len(sys.argv)!=4:raise ValueError('Supply both Stable and Beta snapshots')

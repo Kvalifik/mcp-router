@@ -654,7 +654,7 @@ Release's `cmsBranchId` as `cms_branch_id`, verified against the project's curre
 Releases. CMS delete/publish/unpublish still target main and cannot be used for
 Release items. Merged history is readable but never authorizes working mutations.
 
-Beta performance diagnostics use Analytics Read and Custom code Read. They report saved script risks,
+Performance diagnostics on Stable and Beta use Analytics Read and Custom code Read. They report saved script risks,
 not measured load times, Lighthouse scores or Core Web Vitals. The optional page
 filter is checked against the selected project.
 

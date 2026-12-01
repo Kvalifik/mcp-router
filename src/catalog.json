@@ -1447,7 +1447,7 @@
                       "type": "string"
                     },
                     "cmsLocaleIds": {
-                      "description": "CMS locale IDs to create this entry in, each at most once. Cannot accompany allCmsLocales. Omitting both selectors creates a new item in the site's primary locale only. Use the cmsLocaleId values (not the locale id values) from a site's locales, via data_sites_tool > get_site.",
+                      "description": "CMS locale IDs to create this entry in, each at most once. Cannot accompany allCmsLocales. Omitting both selectors creates a new item in the site's primary locale only. Use the cmsLocaleId values (not the locale id values) from a site's locales, via data_sites_read_tool > get_site.",
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -2267,7 +2267,7 @@
             "type": "object",
             "properties": {
               "cmsLocaleId": {
-                "description": "CMS locale ID of the items to return. Accepts a single ID or a comma-separated list of IDs; with a list, each locale's variant of an item is returned as its own entry carrying its own cmsLocaleId, and pagination.total counts those variants rather than distinct items. Omit both cmsLocaleId and allCmsLocales to use the site's primary locale. Cannot accompany allCmsLocales. Use the cmsLocaleId values (not the locale id values) from a site's locales, via data_sites_tool > get_site.",
+                "description": "CMS locale ID of the items to return. Accepts a single ID or a comma-separated list of IDs; with a list, each locale's variant of an item is returned as its own entry carrying its own cmsLocaleId, and pagination.total counts those variants rather than distinct items. Omit both cmsLocaleId and allCmsLocales to use the site's primary locale. Cannot accompany allCmsLocales. Use the cmsLocaleId values (not the locale id values) from a site's locales, via data_sites_read_tool > get_site.",
                 "type": "string"
               },
               "allCmsLocales": {
@@ -3469,6 +3469,9 @@
       ],
       "additionalProperties": false,
       "description": "Update settings for 1..100 pages of a site in one request (writes to existing pages). Each item targets a page by id and may set any subset of: localeId (write to a secondary locale), title, slug, draft, parentFolderId, seo, openGraph, and jsonLdSchema."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
     }
   },
   {
@@ -3542,6 +3545,9 @@
       ],
       "additionalProperties": false,
       "description": "Write or clear JSON-LD schema markup for one or more pages (1..25). Pass a 1-item array for a single page. Per item: id (required), optional localeId, and jsonLdSchema. Strings wrapped in <script type=\"application/ld+json\">\u2026</script> are accepted."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
     }
   },
   {
@@ -3576,6 +3582,29 @@
       ],
       "additionalProperties": false,
       "description": "Enqueue an async task to create a branch from a page on a site."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "page_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "page_id"
+        ],
+        "additionalProperties": false,
+        "description": "Enqueue an async task to create a branch from a page on a site. Returns a taskId; poll data_pages_read_tool > get_branch_task_status until \"finished\" or \"failed\"."
+      }
     }
   },
   {
@@ -3791,6 +3820,9 @@
         "additionalProperties": false,
         "description": "Create a new page in a site. title and slug are required; optionally nest it under a folder (parentFolderId), mark it as a draft, duplicate an existing page (duplicateOf), and set seo and openGraph metadata."
       }
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
     }
   },
   {
@@ -3826,6 +3858,30 @@
       ],
       "additionalProperties": false,
       "description": "Enqueue an async task to delete a branch from a site."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Enqueue an async task to delete a branch from a site. Returns a taskId; poll data_pages_read_tool > get_branch_task_status until \"finished\" or \"failed\"."
+      }
     }
   },
   {
@@ -3859,6 +3915,30 @@
       ],
       "additionalProperties": false,
       "description": "Read-only: list a branch's unresolved conflicts with the site's main pages (no merge attempted). Returns { conflicts }, each { id, name, type: \"style\" | \"component\", updatedAt?, updatedBy? }; id is not always an ObjectId (e.g. \"default-body\"); updatedAt/updatedBy appear on style conflicts only. Each entry maps 1:1 to a resolutions[] item for update_branch or merge_branch. Computed against the last synced state \u2014 re-check after very recent branch edits; an empty array usually means update/merge needs no resolutions. 404 branch_not_found."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Read-only: list a branch's unresolved conflicts with the site's main pages (no merge attempted). Returns { conflicts }, each { id, name, type: \"style\" | \"component\", updatedAt?, updatedBy? }; id is not always an ObjectId (e.g. \"default-body\"); updatedAt/updatedBy appear on style conflicts only. Each entry maps 1:1 to a resolutions[] item for update_branch or merge_branch. Computed against the last synced state \u2014 re-check after very recent branch edits; an empty array usually means update/merge needs no resolutions. 404 branch_not_found."
+      }
     }
   },
   {
@@ -3903,6 +3983,41 @@
       ],
       "additionalProperties": false,
       "description": "Get detailed information about a branch."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          },
+          "limit": {
+            "description": "Max records to return (up to 100).",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "description": "Pagination offset.",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Get detailed information about a branch."
+      }
     }
   },
   {
@@ -3936,6 +4051,9 @@
       ],
       "additionalProperties": false,
       "description": "Poll an async branch task by the taskId from the mutation's response until \"finished\" or \"failed\". Returns { taskId, status, taskType, branchId, siteId, createdOn, error?, nextActions }; status: queued|started|finished|failed; taskType: branch_create|branch_delete|branch_merge|branch_publish|branch_update. branchId is null until a create task finishes; on failed, read error.message and error.code. 404 branch_task_not_found for an unknown, non-branch, or other-site task."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -3967,6 +4085,9 @@
       ],
       "additionalProperties": false,
       "description": "Get a page's metadata: SEO, Open Graph, and draft/published status."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -4006,6 +4127,9 @@
       ],
       "additionalProperties": false,
       "description": "List a site's branches, with pagination."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -4079,6 +4203,9 @@
         "additionalProperties": false,
         "description": "List a site's pages: IDs, titles, and slugs."
       }
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -4150,6 +4277,66 @@
       ],
       "additionalProperties": false,
       "description": "Async: merge a page branch INTO the site's main pages (branch -> main); on success the branch is consumed and disappears from list_branches. Returns { taskId, status: \"queued\", nextActions } \u2014 poll get_branch_task_status (taskType \"branch_merge\"). If the branch conflicts, pass resolutions covering every conflict: list them via get_branch_conflicts, or omit resolutions to get code \"branch_merge_conflict\" with conflicts[] inline and retry. Unresolved conflicts surface as a failed task. 409 branch_merge_in_progress if a merge is running on the site; 404 branch_not_found."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          },
+          "resolutions": {
+            "description": "Conflict resolutions; required when the branch conflicts with main. For merge_branch, omitting on the first attempt returns branch_merge_conflict with conflicts[] inline.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Identifier of the conflicting style or component, as returned by get_branch_conflicts or merge_branch's branch_merge_conflict conflicts[] (not always an ObjectId)."
+                },
+                "resolution": {
+                  "type": "string",
+                  "enum": [
+                    "main",
+                    "branch"
+                  ],
+                  "description": "Which side wins for this conflict: \"main\" keeps the main version, \"branch\" keeps the branch version."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "style",
+                    "component"
+                  ],
+                  "description": "The kind of conflicting item."
+                }
+              },
+              "required": [
+                "id",
+                "resolution",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Async: merge a page branch INTO the site's main pages (branch -> main); on success the branch is consumed and disappears from list_branches. Returns { taskId, status: \"queued\", nextActions } \u2014 poll data_pages_read_tool > get_branch_task_status (taskType \"branch_merge\"). If the branch conflicts, pass resolutions covering every conflict: list them via data_pages_read_tool > get_branch_conflicts, or omit resolutions to get code \"branch_merge_conflict\" with conflicts[] inline and retry. Unresolved conflicts surface as a failed task. 409 branch_merge_in_progress if a merge is running on the site; 404 branch_not_found."
+      }
     }
   },
   {
@@ -4185,6 +4372,30 @@
       ],
       "additionalProperties": false,
       "description": "Enqueue an async task that publishes ONLY the branch's page preview to its configured staging domain \u2014 production domains are not published and nothing is merged. Returns { taskId, status: \"queued\", stagingDomain, publishedOn, nextActions }; publishedOn is the trigger time, not completion \u2014 poll get_branch_task_status (taskType \"branch_publish\"). 409 branch_publish_failed if no staging domain is configured; 404 branch_not_found. The staging domain also appears on list_branches and get_branch_details."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Enqueue an async task that publishes ONLY the branch's page preview to its configured staging domain \u2014 production domains are not published and nothing is merged. Returns { taskId, status: \"queued\", stagingDomain, publishedOn, nextActions }; publishedOn is the trigger time, not completion \u2014 poll data_pages_read_tool > get_branch_task_status (taskType \"branch_publish\"). 409 branch_publish_failed if no staging domain is configured; 404 branch_not_found. The staging domain also appears on list_branches and get_branch_details."
+      }
     }
   },
   {
@@ -4237,6 +4448,9 @@
       ],
       "additionalProperties": false,
       "description": "Read JSON-LD schema markup for one or more pages (1..100). Pass a 1-item array for a single page."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -4308,6 +4522,66 @@
       ],
       "additionalProperties": false,
       "description": "Async: pull the latest main-page changes INTO a page branch (main -> branch); does NOT merge it back to main. Returns { taskId, status: \"queued\", nextActions }; poll get_branch_task_status (taskType \"branch_update\"). On conflicts, pass resolutions covering every one (from get_branch_conflicts); 400 invalid_resolution means some are missing. 409 branch_update_in_progress if an update is running; 404 branch_not_found."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID. Use list_sites to discover site IDs."
+          },
+          "branch_id": {
+            "type": "string",
+            "description": "Branch ID. Use data_pages_read_tool > list_branches to discover branch IDs."
+          },
+          "resolutions": {
+            "description": "Conflict resolutions; required when the branch conflicts with main. For merge_branch, omitting on the first attempt returns branch_merge_conflict with conflicts[] inline.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Identifier of the conflicting style or component, as returned by get_branch_conflicts or merge_branch's branch_merge_conflict conflicts[] (not always an ObjectId)."
+                },
+                "resolution": {
+                  "type": "string",
+                  "enum": [
+                    "main",
+                    "branch"
+                  ],
+                  "description": "Which side wins for this conflict: \"main\" keeps the main version, \"branch\" keeps the branch version."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "style",
+                    "component"
+                  ],
+                  "description": "The kind of conflicting item."
+                }
+              },
+              "required": [
+                "id",
+                "resolution",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "site_id",
+          "branch_id"
+        ],
+        "additionalProperties": false,
+        "description": "Async: pull the latest main-page changes INTO a page branch (main -> branch); does NOT merge it back to main. Returns { taskId, status: \"queued\", nextActions }; poll data_pages_read_tool > get_branch_task_status (taskType \"branch_update\"). On conflicts, pass resolutions covering every one (from data_pages_read_tool > get_branch_conflicts); 400 invalid_resolution means some are missing. 409 branch_update_in_progress if an update is running; 404 branch_not_found."
+      }
     }
   },
   {
@@ -4436,6 +4710,9 @@
       ],
       "additionalProperties": false,
       "description": "Update settings for a single page (writes to an existing page). Accepts any subset of: title, slug, draft, parentFolderId, seo, openGraph, and jsonLdSchema. Pass localeId to write to a secondary locale; omit it for the primary locale."
+    },
+    "channelTools": {
+      "beta": "data_pages_write_tool"
     }
   },
   {
@@ -5324,6 +5601,9 @@
       ],
       "additionalProperties": false,
       "description": "Get detailed information about a specific site, including its workspace ID, settings, domains, and publishing status."
+    },
+    "channelTools": {
+      "beta": "data_sites_read_tool"
     }
   },
   {
@@ -5371,6 +5651,9 @@
       ],
       "additionalProperties": false,
       "description": "Publish a site to production. By default this publishes the entire site, making the latest changes live on the specified domains. To publish only a single page (Single Page Publishing), pass the optional pageId; in that case only that page is published and CMS items are not published. Site-branch pages cannot be published here \u2014 merge into main first, or stage the site branch for preview. Publishing is limited to one publish per site per minute, and a single-page publish counts toward the same limit; a full-site publish includes every pending page change."
+    },
+    "channelTools": {
+      "beta": "data_sites_write_tool"
     }
   },
   {
@@ -17045,6 +17328,69 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 datetime as a UTC timestamp ending in Z, for example 2026-04-07T00:00:00.000Z. Numeric offsets such as -04:00 or +00:00 are not accepted. Must be greater than startTime. The range from startTime to endTime must not exceed 100 days. Must not be later than 00:00:00.000Z today UTC; today's crawler data is not yet available (end_time_too_recent)."
+          },
+          "botProviders": {
+            "description": "Optional LLM crawler operators to include. Pass an array of slugs; the tool serializes them as repeated query keys (?botProviders=openai&botProviders=anthropic). A comma-joined string is one slug and the API rejects it as unsupported_bot_provider.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ai2",
+                "amazon",
+                "anthropic",
+                "apple",
+                "bytedance",
+                "common-crawl",
+                "duckduckgo",
+                "google",
+                "meta",
+                "microsoft",
+                "mistral",
+                "openai",
+                "perplexity"
+              ]
+            }
+          },
+          "botCategory": {
+            "description": "Optional crawler category: 'agent', 'indexer', 'multiple', or 'training'.",
+            "type": "string",
+            "enum": [
+              "agent",
+              "indexer",
+              "multiple",
+              "training"
+            ]
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get total LLM crawler request count for a site over a window. Optional botProviders (repeated slugs) and botCategory filter the total. This is crawler analytics, not prompt-pipeline data \u2014 it does not require the workspace AI/copilot gate. Named API errors include invalid_time_range, time_range_too_wide, end_time_too_recent, and unsupported_bot_provider."
+      }
     }
   },
   {
@@ -17129,6 +17475,75 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 datetime as a UTC timestamp ending in Z, for example 2026-04-07T00:00:00.000Z. Numeric offsets such as -04:00 or +00:00 are not accepted. Must be greater than startTime. The range from startTime to endTime must not exceed 100 days. Must not be later than 00:00:00.000Z today UTC; today's crawler data is not yet available (end_time_too_recent)."
+          },
+          "botProviders": {
+            "description": "Optional LLM crawler operators to include. Pass an array of slugs; the tool serializes them as repeated query keys (?botProviders=openai&botProviders=anthropic). A comma-joined string is one slug and the API rejects it as unsupported_bot_provider.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ai2",
+                "amazon",
+                "anthropic",
+                "apple",
+                "bytedance",
+                "common-crawl",
+                "duckduckgo",
+                "google",
+                "meta",
+                "microsoft",
+                "mistral",
+                "openai",
+                "perplexity"
+              ]
+            }
+          },
+          "botCategory": {
+            "description": "Optional crawler category: 'agent', 'indexer', 'multiple', or 'training'.",
+            "type": "string",
+            "enum": [
+              "agent",
+              "indexer",
+              "multiple",
+              "training"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of page rows to return (1-100). Matches the API max; omitted limit defaults to 100 on the API.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get the pages LLM crawlers requested most, ranked by request count. Optional botProviders (repeated slugs), botCategory, and limit (1-100). endTime must not be later than 00:00:00.000Z today UTC. This is crawler analytics, not prompt-pipeline data \u2014 it does not require the workspace AI/copilot gate. Named API errors include invalid_time_range, time_range_too_wide, end_time_too_recent, and unsupported_bot_provider."
+      }
     }
   },
   {
@@ -17219,6 +17634,81 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "breakdown": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "prompt"
+            ],
+            "description": "Group citation rate by topic or by prompt."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "promptIds": {
+            "description": "Prompt ObjectIds (1-50); repeated keys. AND with topicIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime",
+          "breakdown"
+        ],
+        "additionalProperties": false,
+        "description": "Get citation rate grouped by topic or prompt. Uses the workspace AI/copilot gate. Owned domains are server-resolved; callers must not send domains. Those hosts are Optimize allowed domains, every custom domain, and the webflow.io subdomain, not published hosts only. An empty host list returns 200 with data: [], not 400."
+      }
     }
   },
   {
@@ -17313,6 +17803,85 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "promptIds": {
+            "description": "Prompt ObjectIds (1-50); repeated keys. AND with topicIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum citation rows to return (1-1000). Defaults to 100.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "offset": {
+            "description": "Number of rows to skip. Defaults to 0. No maximum.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get individual citations (limit 1-1000, default 100) with uncapped non-negative offset. Uses the workspace AI/copilot gate. This feed is not limited to the site's owned hosts, and domains is not a parameter. hasMore can be true at limit=1000 even when the next page is empty because Polar clamps the lookahead. The response does not include totalRows."
+      }
     }
   },
   {
@@ -17391,6 +17960,69 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+            "description": "Bare ASCII hostname such as example.com or its punycode form, with no scheme, path, or port."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime",
+          "domain"
+        ],
+        "additionalProperties": false,
+        "description": "Get cited paths for one caller-supplied bare domain (no scheme, path, or port). Uses the workspace AI/copilot gate. The domain is the caller-supplied hostname, not the site's owned-host list."
+      }
     }
   },
   {
@@ -17468,6 +18100,68 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum citation rows to return (1-1000). Defaults to 10.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get citation rows for server-resolved competitor hosts (limit 1-1000, default 10): timestamp, topic, prompt, answer engine, and cited URLs. Uses the workspace AI/copilot gate. Brand, owned domains, and competitor hosts are server-resolved; callers must not send them. Returns brand_not_configured or competitors_not_configured. The response includes competitorDomains and does not include hasMore."
+      }
     }
   },
   {
@@ -17548,6 +18242,71 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "pageId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "24-character hex Mongo ObjectId."
+          },
+          "collectionId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "24-character hex Mongo ObjectId."
+          },
+          "itemSlug": {
+            "description": "CMS item slug. Send with collectionId, or omit both for a static page.",
+            "type": "string",
+            "minLength": 1
+          },
+          "breakdown": {
+            "description": "Pass \"prompt\" to split the page share by prompt. Omit for the page total.",
+            "type": "string",
+            "const": "prompt"
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime",
+          "pageId"
+        ],
+        "additionalProperties": false,
+        "description": "Get citation share for a page, optionally scoped to one CMS item and broken down by prompt. Uses the workspace AI/copilot gate. collectionId and itemSlug must be sent together. Owned domains are server-resolved; callers must not send them. title may be omitted. An empty owned-host list still returns 200. Owned hosts are Optimize allowed domains, every custom domain, and the webflow.io subdomain, not published hosts only."
+      }
     }
   },
   {
@@ -17585,6 +18344,28 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "executionId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Prompt execution id from list_prompt_executions. Must be a 24-character hex Mongo ObjectId. Mapped to the REST path param execution_id."
+          }
+        },
+        "required": [
+          "site_id",
+          "executionId"
+        ],
+        "additionalProperties": false,
+        "description": "Get one prompt execution by id, including the full rawResponse when it is still stored. list_prompt_executions with includeRawResponse=true returns full text on each list row. Unknown ids return 404 from the API. A malformed executionId is rejected by this tool's schema (24-character hex ObjectId) and the API is not called. Archived ids still return 200; rawResponse is omitted if the archive job already purged it. The list never includes archived rows. The REST path still uses execution_id; pass executionId here."
+      }
     }
   },
   {
@@ -17693,6 +18474,68 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngines": {
+            "description": "Answer engines, serialized as repeated query keys.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chat-gpt",
+                "gemini",
+                "claude",
+                "perplexity"
+              ]
+            }
+          },
+          "limit": {
+            "default": 5,
+            "description": "Maximum domains to return (1-100). Defaults to 5.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get the most-cited domains for a site (limit 1-100, default 5). Uses the workspace AI/copilot gate. Owned domains are server-resolved. Those hosts are Optimize allowed domains, every custom domain, and the webflow.io subdomain, not published hosts only. An empty host list returns 200 with data: []."
+      }
     }
   },
   {
@@ -17793,6 +18636,91 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "promptIds": {
+            "description": "Prompt ObjectIds (1-50); repeated keys. AND with topicIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngine": {
+            "description": "One answer engine; visibility reports use this singular field.",
+            "type": "string",
+            "enum": [
+              "chat-gpt",
+              "gemini",
+              "claude",
+              "perplexity"
+            ]
+          },
+          "timeseries": {
+            "description": "Optional series. When set, granularityPeriod and bucketTimeZone are both required. Omit for one aggregate score.",
+            "type": "object",
+            "properties": {
+              "granularityPeriod": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week"
+                ],
+                "description": "Bucket size. day or week."
+              },
+              "bucketTimeZone": {
+                "type": "string",
+                "description": "IANA time zone that cuts the buckets, such as UTC or America/New_York."
+              }
+            },
+            "required": [
+              "granularityPeriod",
+              "bucketTimeZone"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime"
+        ],
+        "additionalProperties": false,
+        "description": "Get aggregate brand visibility for a site. Optional timeseries is {granularityPeriod: day|week, bucketTimeZone: IANA zone}; omit it for one score. Uses the workspace AI/copilot gate. Brand and owned domains are resolved by the server; callers must not send brandNames or domains. Returns brand_not_configured when the site has no configured brand."
+      }
     }
   },
   {
@@ -17885,6 +18813,83 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z. Windows must be ordered and at most 100 days."
+          },
+          "endTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
+            "description": "ISO 8601 UTC timestamp ending in Z, after startTime and at most 100 days later."
+          },
+          "breakdown": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "prompt"
+            ],
+            "description": "Group visibility by topic or by prompt."
+          },
+          "limit": {
+            "description": "Maximum grouped rows (1-100). Omit to return every group.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "topicIds": {
+            "description": "Topic ObjectIds (1-50); repeated keys. AND with promptIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "promptIds": {
+            "description": "Prompt ObjectIds (1-50); repeated keys. AND with topicIds.",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$",
+              "description": "24-character hex Mongo ObjectId."
+            }
+          },
+          "answerEngine": {
+            "description": "One answer engine; visibility reports use this singular field.",
+            "type": "string",
+            "enum": [
+              "chat-gpt",
+              "gemini",
+              "claude",
+              "perplexity"
+            ]
+          }
+        },
+        "required": [
+          "site_id",
+          "startTime",
+          "endTime",
+          "breakdown"
+        ],
+        "additionalProperties": false,
+        "description": "Get brand visibility grouped by topic or prompt. Omitted limit returns every grouped row. Uses the workspace AI/copilot gate. Brand and owned domains are server-resolved; callers must not send them. Returns brand_not_configured when no brand is configured."
+      }
     }
   },
   {
@@ -17962,6 +18967,68 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "promptId": {
+            "description": "Optional. Restrict to one tracked prompt. Omit for site-wide history. Do not send with topicId. Must be a 24-character lowercase hex Mongo ObjectId. Discover prompt IDs with list_prompts.",
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "topicId": {
+            "description": "Optional. Restrict to executions under this topic. Do not send with promptId. Must be a 24-character lowercase hex Mongo ObjectId. Discover topic IDs with list_prompts.",
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "answerEngine": {
+            "description": "Optional answer engine: 'chat-gpt', 'gemini', 'claude', or 'perplexity'.",
+            "type": "string",
+            "enum": [
+              "chat-gpt",
+              "gemini",
+              "claude",
+              "perplexity"
+            ]
+          },
+          "startTime": {
+            "description": "Optional window start. ISO 8601 datetime as a UTC timestamp ending in Z, for example 2026-04-01T00:00:00.000Z. Numeric offsets such as -04:00 or +00:00 are not accepted. When omitted, the API fills endTime minus 90 days. The resolved span must be ordered and at most 90 days.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "endTime": {
+            "description": "Optional window end. ISO 8601 datetime as a UTC timestamp ending in Z, for example 2026-04-08T00:00:00.000Z. Numeric offsets such as -04:00 or +00:00 are not accepted. When omitted, the API fills now. Must be greater than startTime when both are set. The resolved span must be at most 90 days.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "includeRawResponse": {
+            "description": "When true, each row includes the full rawResponse text. Default false (preview only). Limit is 1-25 either way.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum rows to return (1-25). Matches the API max for this list, with or without includeRawResponse.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25
+          },
+          "cursor": {
+            "description": "Pagination cursor from a previous nextCursor. A malformed cursor returns 400 aeo_input_validation.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "List prompt execution history for a site. promptId is optional \u2014 omit it for site-wide history. topicId and answerEngine (chat-gpt|gemini|claude|perplexity) are extra filters. Do not send promptId and topicId together. Default rows include preview text and omit rawResponse. includeRawResponse=true adds the full answer text on each list row. Limit is 1-25 always. Optional window is at most 90 days; omitted endTime is now and omitted startTime is end minus 90 days. Archived rows are omitted; get_prompt_execution still returns them by id. Named API errors include invalid_time_range, time_range_too_wide, conflicting_scope_filters, and aeo_input_validation."
+      }
     }
   },
   {
@@ -18019,6 +19086,48 @@
     },
     "channelTools": {
       "beta": "data_aeo_read_tool"
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Webflow site ID from data_sites_read_tool (list_sites)."
+          },
+          "topicId": {
+            "description": "Restrict to prompts in this topic. Must be a 24-character lowercase hex Mongo ObjectId. Discover topic IDs with list_prompts.",
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "status": {
+            "description": "Prompt status filter. Omit to get the API default (non-archived). Pass 'all' to include archived prompts.",
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "pending",
+              "archived",
+              "all"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of prompts to return (1-100).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "Pagination cursor from a previous nextCursor. A malformed cursor returns 400 aeo_input_validation.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "List tracked AEO prompts for a site. Each row includes id, text, status, and topic: {id, name}, so this one action covers prompt and topic lookup. Use the returned IDs as promptId or topicId on list_prompt_executions \u2014 never both. Optional filters: topicId, status (active|paused|pending|archived|all), limit (1-100), cursor."
+      }
     }
   },
   {
@@ -18039,7 +19148,7 @@
       "properties": {
         "site_id": {
           "type": "string",
-          "description": "Unique identifier for the Webflow site. Use data_sites_tool (list_sites) to discover available site IDs."
+          "description": "Unique identifier for the Webflow site. Use data_sites_read_tool (list_sites) to discover available site IDs."
         },
         "recommendationId": {
           "type": "string",
@@ -18079,7 +19188,7 @@
       "properties": {
         "site_id": {
           "type": "string",
-          "description": "Unique identifier for the Webflow site. Use data_sites_tool (list_sites) to discover available site IDs."
+          "description": "Unique identifier for the Webflow site. Use data_sites_read_tool (list_sites) to discover available site IDs."
         }
       },
       "required": [
@@ -18139,7 +19248,7 @@
       "properties": {
         "site_id": {
           "type": "string",
-          "description": "Unique identifier for the Webflow site. Use data_sites_tool (list_sites) to discover available site IDs."
+          "description": "Unique identifier for the Webflow site. Use data_sites_read_tool (list_sites) to discover available site IDs."
         }
       },
       "required": [
@@ -18173,7 +19282,7 @@
       "properties": {
         "site_id": {
           "type": "string",
-          "description": "Unique identifier for the Webflow site. Use data_sites_tool (list_sites) to discover available site IDs."
+          "description": "Unique identifier for the Webflow site. Use data_sites_read_tool (list_sites) to discover available site IDs."
         },
         "status": {
           "description": "Filter by public status. Pass an array; the tool sends repeated status query keys.",
@@ -19637,7 +20746,7 @@
             "type": "string"
           },
           "site_id": {
-            "description": "Existing site ID from data_sites_tool; omit to create a standalone app and site.",
+            "description": "Existing site ID from data_sites_read_tool; omit to create a standalone app and site.",
             "type": "string",
             "minLength": 1
           },
@@ -21363,6 +22472,37 @@
       ],
       "additionalProperties": false,
       "description": "List the members who have access to a site. Each row carries id, email, firstName, lastName, and roles: roles.site is their site role, roles.siteRoleId names the custom role when roles.site is custom, and roles.workspace is their workspace role. Use it to see who has access today and to read a member's current role before changing it. Paginated: pagination.nextCursor is a string for the next page and null once the listing is exhausted \u2014 it is always present, so null is the end signal, not absence."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site id. Discover it with data_sites_read_tool > list_sites."
+          },
+          "email": {
+            "type": "string",
+            "description": "Return only the member with this exact email address. Omit to list all members."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Members per page, 1-100. Defaults to the API default. Values above 100 are rejected."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "description": "pagination.nextCursor from a previous response, to fetch the following page. Omit it for the first page, and stop when it comes back null."
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "List the members who have access to a site. Each row carries id, email, firstName, lastName, and roles: roles.site is their site role, roles.siteRoleId names the custom role when roles.site is custom, and roles.workspace is their workspace role. Use it to see who has access today and to read a member's current role before changing it. Paginated: pagination.nextCursor is a string for the next page and null once the listing is exhausted \u2014 it is always present, so null is the end signal, not absence."
+      }
     }
   },
   {
@@ -21396,7 +22536,23 @@
       "additionalProperties": false,
       "description": "List every site role a workspace can assign: the five built-in roles, then the workspace's custom roles sorted by name. Each entry is the exact siteRole / siteRoleId pair the write actions take. Built-ins carry only siteRole; a custom role has siteRole `custom` plus siteRoleId, name, baseRole and, when set, description. Use it to turn a role name like \"Contractor\" into the site_role_id a write needs, or to resolve a roles.siteRoleId read off a member to its name. Match custom roles on name and built-ins on siteRole \u2014 a custom role can be named \"Marketer\". Not paginated."
     },
-    "scope": "workspace"
+    "scope": "workspace",
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "description": "Workspace id. Discover it with data_workspaces_tool > list_workspaces; a site's workspaceId is on data_sites_read_tool > list_sites."
+          }
+        },
+        "required": [
+          "workspace_id"
+        ],
+        "additionalProperties": false,
+        "description": "List every site role a workspace can assign: the five built-in roles, then the workspace's custom roles sorted by name. Each entry is the exact siteRole / siteRoleId pair the write actions take. Built-ins carry only siteRole; a custom role has siteRole `custom` plus siteRoleId, name, baseRole and, when set, description. Use it to turn a role name like \"Contractor\" into the site_role_id a write needs, or to resolve a roles.siteRoleId read off a member to its name. Match custom roles on name and built-ins on siteRole \u2014 a custom role can be named \"Marketer\". Not paginated."
+      }
+    }
   },
   {
     "id": "data_members_tool.list_workspace_members",
@@ -21585,6 +22741,49 @@
       ],
       "additionalProperties": false,
       "description": "Give a person access to a site with a given site role. Creates the site membership. Provide either email or member_id, not both \u2014 email works without a prior lookup, so the whole grant is one call."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site id. Discover it with data_sites_read_tool > list_sites."
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Email address of the person to grant access to. Use this when you have their email; no lookup is needed first. Mutually exclusive with member_id."
+          },
+          "member_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member id from list_workspace_members or list_site_members. Mutually exclusive with email."
+          },
+          "site_role": {
+            "type": "string",
+            "enum": [
+              "site_manager",
+              "designer",
+              "marketer",
+              "content_editor",
+              "reviewer",
+              "custom"
+            ],
+            "description": "Site role to assign \u2014 these values match the labels shown in the Webflow dashboard (e.g. `marketer`, `content_editor`). `custom` is valid only together with a site role id."
+          },
+          "site_role_id": {
+            "type": "string",
+            "description": "Id of a custom site role, required when site_role is `custom` and not valid otherwise. Find it with list_site_roles."
+          }
+        },
+        "required": [
+          "site_id",
+          "site_role"
+        ],
+        "additionalProperties": false,
+        "description": "Give a person access to a site with a given site role. Creates the site membership. Provide either email or member_id, not both \u2014 email works without a prior lookup, so the whole grant is one call."
+      }
     }
   },
   {
@@ -21691,7 +22890,94 @@
       "additionalProperties": false,
       "description": "Invite someone to a workspace by email. For admin, member, and reviewer invites, initial site access must be named exactly one of two ways: default_site_role for the same role on every workspace site, or site_access for the same role on specific sites only (an invite stores one site role, so per-site roles are not possible until the invitee accepts) \u2014 providing both, or neither, is rejected. A client invite creates collaborator client access and requires exactly one site_access entry; default_site_role is not accepted. The response is one of two shapes, told apart by its status field. status 'invited' means an invite was created and the person has NO access until they accept and sign up \u2014 details are under invite. status 'active' means the address already belonged to a workspace member and nothing was created \u2014 details are under member, including their existing addedOn (see list_workspace_members for what it means). Reporting both as added would tell the user someone has access when they have only been asked. Consumes a seat and fails when none are available."
     },
-    "scope": "workspace"
+    "scope": "workspace",
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "description": "Workspace id. Discover it with data_workspaces_tool > list_workspaces."
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "Email address to invite. Pending invites appear in the invites list of list_workspace_members."
+          },
+          "workspace_role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member",
+              "reviewer",
+              "client"
+            ],
+            "description": "Workspace role the invitee receives on acceptance. Client creates collaborator client access for exactly one site. Owner cannot be granted through the API and is not accepted."
+          },
+          "default_site_role": {
+            "type": "string",
+            "enum": [
+              "site_manager",
+              "designer",
+              "marketer",
+              "content_editor",
+              "reviewer",
+              "custom"
+            ],
+            "description": "The one site role the invitee gets on every workspace site once they accept. For non-client invites, exactly one of default_site_role or site_access is required. Client invites do not accept this field."
+          },
+          "default_site_role_id": {
+            "type": "string",
+            "description": "Id of a custom site role, required when default_site_role is `custom` and not valid otherwise. Find it with list_site_roles."
+          },
+          "site_access": {
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site_id": {
+                  "type": "string",
+                  "description": "Site id to grant access to. Discover it with data_sites_read_tool > list_sites."
+                },
+                "site_role": {
+                  "type": "string",
+                  "enum": [
+                    "site_manager",
+                    "designer",
+                    "marketer",
+                    "content_editor",
+                    "reviewer",
+                    "custom"
+                  ],
+                  "description": "Site role to grant. Must be identical on every entry \u2014 an invite stores one site role for all its sites."
+                },
+                "site_role_id": {
+                  "type": "string",
+                  "description": "Id of a custom site role, required when site_role is `custom`; find it with list_site_roles. Must also be identical on every entry."
+                }
+              },
+              "required": [
+                "site_id",
+                "site_role"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Sites to grant the same site role on once the invitee accepts, 1 to 100 entries with no repeated site_id. Every entry must carry the same site_role (and site_role_id). Non-client invites accept site_access instead of default_site_role; client invites require exactly one entry and do not accept default_site_role. An empty array is rejected outright rather than treated as no sites."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "email",
+          "workspace_role"
+        ],
+        "additionalProperties": false,
+        "description": "Invite someone to a workspace by email. For admin, member, and reviewer invites, initial site access must be named exactly one of two ways: default_site_role for the same role on every workspace site, or site_access for the same role on specific sites only (an invite stores one site role, so per-site roles are not possible until the invitee accepts) \u2014 providing both, or neither, is rejected. A client invite creates collaborator client access and requires exactly one site_access entry; default_site_role is not accepted. The response is one of two shapes, told apart by its status field. status 'invited' means an invite was created and the person has NO access until they accept and sign up \u2014 details are under invite. status 'active' means the address already belonged to a workspace member and nothing was created \u2014 details are under member, including their existing addedOn (see list_workspace_members for what it means). Reporting both as added would tell the user someone has access when they have only been asked. Consumes a seat and fails when none are available."
+      }
+    }
   },
   {
     "id": "data_members_tool.update_site_role",
@@ -21747,6 +23033,44 @@
       ],
       "additionalProperties": false,
       "description": "Change an existing site member's role. The person must already have access \u2014 use grant_site_access to add someone new. Changing to a role with a different seat type can require an available seat."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site id. Discover it with data_sites_read_tool > list_sites."
+          },
+          "member_id": {
+            "type": "string",
+            "description": "Member id of the existing site member, from list_site_members."
+          },
+          "site_role": {
+            "type": "string",
+            "enum": [
+              "site_manager",
+              "designer",
+              "marketer",
+              "content_editor",
+              "reviewer",
+              "custom"
+            ],
+            "description": "Site role to assign \u2014 these values match the labels shown in the Webflow dashboard (e.g. `marketer`, `content_editor`). `custom` is valid only together with a site role id."
+          },
+          "site_role_id": {
+            "type": "string",
+            "description": "Id of a custom site role, required when site_role is `custom` and not valid otherwise. Find it with list_site_roles."
+          }
+        },
+        "required": [
+          "site_id",
+          "member_id",
+          "site_role"
+        ],
+        "additionalProperties": false,
+        "description": "Change an existing site member's role. The person must already have access \u2014 use grant_site_access to add someone new. Changing to a role with a different seat type can require an available seat."
+      }
     }
   },
   {
@@ -21898,6 +23222,32 @@
       ],
       "additionalProperties": false,
       "description": "Remove a member's access to a site. Provide either email or member_id, not both \u2014 email works without a prior lookup, so the whole revoke is one call. The person keeps their workspace membership; use remove_workspace_member to remove them from the workspace entirely. Takes effect immediately and cannot be undone through this tool."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site id. Discover it with data_sites_read_tool > list_sites."
+          },
+          "email": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Email address of the person to remove. Mutually exclusive with member_id."
+          },
+          "member_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Member id of the site member to remove, from list_site_members. Mutually exclusive with email."
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "Remove a member's access to a site. Provide either email or member_id, not both \u2014 email works without a prior lookup, so the whole revoke is one call. The person keeps their workspace membership; use remove_workspace_member to remove them from the workspace entirely. Takes effect immediately and cannot be undone through this tool."
+      }
     }
   },
   {
@@ -22479,7 +23829,7 @@
       "properties": {
         "site_id": {
           "type": "string",
-          "description": "Unique identifier for the Webflow site. Use data_sites_tool (list_sites) to discover available site IDs."
+          "description": "Unique identifier for the Webflow site. Use data_sites_read_tool (list_sites) to discover available site IDs."
         },
         "ruleConfig": {
           "type": "object",
@@ -22888,6 +24238,23 @@
       ],
       "additionalProperties": false,
       "description": "Read a site's WAF rules and bot bypass settings: byDomain (each connected custom domain's config, null when it has none), rules (the shared config as rules.waf when uniform is true), bypassVerifiedBots and bypassAuthorizedBots in each byDomain config and in rules.waf, hostnamesApplied, hostnameStages, and siteStateHash. test_waf_rules, update_waf_rule, delete_waf_rule, test_waf_settings, and update_waf_settings require that siteStateHash as expectedSiteStateHash and are refused with WafSiteStateChanged once the site changes. Read-only."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "Read a site's WAF rules and bot bypass settings: byDomain (each connected custom domain's config, null when it has none), rules (the shared config as rules.waf when uniform is true), bypassVerifiedBots and bypassAuthorizedBots in each byDomain config and in rules.waf, hostnamesApplied, hostnameStages, and siteStateHash. test_waf_rules, update_waf_rule, delete_waf_rule, test_waf_settings, and update_waf_settings require that siteStateHash as expectedSiteStateHash and are refused with WafSiteStateChanged once the site changes. Read-only."
+      }
     }
   },
   {
@@ -22921,6 +24288,23 @@
       ],
       "additionalProperties": false,
       "description": "Suggest WAF rule changes for a site from its current rules. Applies nothing: a suggestion takes effect only through test_waf_rules and update_waf_rule. Read-only."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          }
+        },
+        "required": [
+          "site_id"
+        ],
+        "additionalProperties": false,
+        "description": "Suggest WAF rule changes for a site from its current rules. Applies nothing: a suggestion takes effect only through test_waf_rules and update_waf_rule. Read-only."
+      }
     }
   },
   {
@@ -22991,6 +24375,60 @@
       ],
       "additionalProperties": false,
       "description": "Check a rule config with the same checks as test_waf_rules, but without a siteStateHash, preview, or write. Use it before test_waf_rules whenever you build or edit a config. On success: false, fix error.details; error.schema, when present, shows the exact config shape. On success: true, check that explanation matches what the user asked for; any riskFindings mean applying will need the high-risk confirmation. Read-only."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "ipRules",
+              "geoRules",
+              "asnRules",
+              "userAgentRules"
+            ],
+            "description": "The rule type: ipRules (IP addresses and CIDR ranges), geoRules (countries), asnRules (network ASNs), or userAgentRules (User-Agent patterns)."
+          },
+          "config": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "Same shape as test_waf_rules' config: the COMPLETE replacement config for ruleType."
+          },
+          "domains": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Connected custom domains to scope the change to, as named in get_waf_rules byDomain. Omit to apply site-wide."
+          },
+          "previousDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Required with domains on an update, and only accepted with them: the domains this rule instance covered before the edit (from get_waf_rules byDomain), or [] for a new rule instance. The rule type is cleared from previousDomains minus domains."
+          }
+        },
+        "required": [
+          "site_id",
+          "ruleType",
+          "config"
+        ],
+        "additionalProperties": false,
+        "description": "Check a rule config with the same checks as test_waf_rules, but without a siteStateHash, preview, or write. Use it before test_waf_rules whenever you build or edit a config. On success: false, fix error.details; error.schema, when present, shows the exact config shape. On success: true, check that explanation matches what the user asked for; any riskFindings mean applying will need the high-risk confirmation. Read-only."
+      }
     }
   },
   {
@@ -23074,6 +24512,73 @@
       ],
       "additionalProperties": false,
       "description": "Preview an update or deletion of one rule type without changing anything. Returns per-domain targets (current and candidate hash, size against the limit), riskFindings, evidence limits, and a short-lived previewToken bound to this exact change. Apply it with update_waf_rule (same ruleType, config, domains, and previousDomains) or delete_waf_rule (same ruleType and domains) plus that previewToken. Expected failures return success: false with error.name and error.message."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "ipRules",
+              "geoRules",
+              "asnRules",
+              "userAgentRules"
+            ],
+            "description": "The rule type: ipRules (IP addresses and CIDR ranges), geoRules (countries), asnRules (network ASNs), or userAgentRules (User-Agent patterns)."
+          },
+          "operation": {
+            "description": "Preview an update (default) or a deletion of the rule type.",
+            "type": "string",
+            "enum": [
+              "update",
+              "delete"
+            ]
+          },
+          "config": {
+            "description": "Required for an update; omit for a deletion. Check it with validate_waf_rule first. The COMPLETE replacement configuration for ruleType, in the shape get_waf_rules returns for it (byDomain[domain][ruleType]). It replaces the whole rule type on each target domain; entries left out are removed. ipRules: {ips: [{ip, mode}]}, 1-100 entries, ip an IPv4/IPv6 address or CIDR range. geoRules: {countryList, mode, paths?}, 1-250 ISO 3166-1 alpha-2 codes. asnRules: {asnList, mode, paths?}, 1-100 positive integer ASNs. userAgentRules: {blockEmpty?, patterns: [{pattern?, matchMode?, browser?, withinLatest?, minVersion?, mode, paths?}]}, at most 50 patterns; blockEmpty blocks requests without a User-Agent; matchMode is contains (default), exact, any, or browserVersionFloor; any and browserVersionFloor take no pattern, and browserVersionFloor needs browser (chrome, edge, or firefox) plus withinLatest or minVersion. mode is BLOCK or ALLOW; a geo or ASN ALLOW list blocks everything not listed. ips and patterns are first-match-wins. paths: 1-20 {path starting with /, matchMode?: prefix (default) or exact}.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "domains": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Connected custom domains to scope the change to, as named in get_waf_rules byDomain. Omit to apply site-wide."
+          },
+          "previousDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Required with domains on an update, and only accepted with them: the domains this rule instance covered before the edit (from get_waf_rules byDomain), or [] for a new rule instance. The rule type is cleared from previousDomains minus domains."
+          },
+          "expectedSiteStateHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The siteStateHash from the latest get_waf_rules call. If the site changed since that read, the request is refused with WafSiteStateChanged."
+          }
+        },
+        "required": [
+          "site_id",
+          "ruleType",
+          "expectedSiteStateHash"
+        ],
+        "additionalProperties": false,
+        "description": "Preview an update or deletion of one rule type without changing anything. Returns per-domain targets (current and candidate hash, size against the limit), riskFindings, evidence limits, and a short-lived previewToken bound to this exact change. Apply it with update_waf_rule (same ruleType, config, domains, and previousDomains) or delete_waf_rule (same ruleType and domains) plus that previewToken. Expected failures return success: false with error.name and error.message."
+      }
     }
   },
   {
@@ -23129,6 +24634,45 @@
       ],
       "additionalProperties": false,
       "description": "Preview site-wide bot bypass without writing. Returns targets, size, skipped hostnames, previewToken, and expiresAt. The token binds update_waf_settings to the same site, settings, and expectedSiteStateHash. Checks configuration, not traffic."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "bypassVerifiedBots": {
+                "description": "Whether verified bots bypass site WAF rules.",
+                "type": "boolean"
+              },
+              "bypassAuthorizedBots": {
+                "description": "Whether authorized bots bypass site WAF rules.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Site-wide bot bypass. The combined Bot bypass control uses the same value for both booleans. Omitted settings, rules, and bot tokens are preserved. Off subjects those bots to site rules and can affect indexing. Platform security still applies."
+          },
+          "expectedSiteStateHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The siteStateHash from the latest get_waf_rules call. If the site changed since that read, the request is refused with WafSiteStateChanged."
+          }
+        },
+        "required": [
+          "site_id",
+          "settings",
+          "expectedSiteStateHash"
+        ],
+        "additionalProperties": false,
+        "description": "Preview site-wide bot bypass without writing. Returns targets, size, skipped hostnames, previewToken, and expiresAt. The token binds update_waf_settings to the same site, settings, and expectedSiteStateHash. Checks configuration, not traffic."
+      }
     }
   },
   {
@@ -23266,6 +24810,125 @@
       ],
       "additionalProperties": false,
       "description": "Replace the WHOLE configuration of one rule type, site-wide or on the listed domains, on the live firewall: entries left out of config are removed, so start from the current config in get_waf_rules. Default flow: get_waf_rules, then test_waf_rules, then this action with the returned previewToken. directApply skips the preview and is for an explicit user request to skip testing; previewToken and directApply together are refused. A HighRiskWafChange result changes nothing: show error.highRiskChange (targets, risks, confirmationPhrase) to the user, and only after the user confirms, resend the same request with highRiskChangeConfirmation filled from it, values copied exactly, confirmationToken included. Other expected failures return success: false with error.name, such as WafSiteStateChanged (read again), WafPreviewStale (test again), WafPartialMutation (error.recovery lists per-host results; read again and reconcile), and WafMutationRateLimited (retryAfterSeconds). Takes effect on live traffic immediately."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "ipRules",
+              "geoRules",
+              "asnRules",
+              "userAgentRules"
+            ],
+            "description": "The rule type: ipRules (IP addresses and CIDR ranges), geoRules (countries), asnRules (network ASNs), or userAgentRules (User-Agent patterns)."
+          },
+          "config": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {},
+            "description": "The COMPLETE replacement configuration for ruleType, in the shape get_waf_rules returns for it (byDomain[domain][ruleType]). It replaces the whole rule type on each target domain; entries left out are removed. ipRules: {ips: [{ip, mode}]}, 1-100 entries, ip an IPv4/IPv6 address or CIDR range. geoRules: {countryList, mode, paths?}, 1-250 ISO 3166-1 alpha-2 codes. asnRules: {asnList, mode, paths?}, 1-100 positive integer ASNs. userAgentRules: {blockEmpty?, patterns: [{pattern?, matchMode?, browser?, withinLatest?, minVersion?, mode, paths?}]}, at most 50 patterns; blockEmpty blocks requests without a User-Agent; matchMode is contains (default), exact, any, or browserVersionFloor; any and browserVersionFloor take no pattern, and browserVersionFloor needs browser (chrome, edge, or firefox) plus withinLatest or minVersion. mode is BLOCK or ALLOW; a geo or ASN ALLOW list blocks everything not listed. ips and patterns are first-match-wins. paths: 1-20 {path starting with /, matchMode?: prefix (default) or exact}."
+          },
+          "domains": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Connected custom domains to scope the change to, as named in get_waf_rules byDomain. Omit to apply site-wide."
+          },
+          "previousDomains": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Required with domains on an update, and only accepted with them: the domains this rule instance covered before the edit (from get_waf_rules byDomain), or [] for a new rule instance. The rule type is cleared from previousDomains minus domains."
+          },
+          "expectedSiteStateHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The siteStateHash from the latest get_waf_rules call. If the site changed since that read, the request is refused with WafSiteStateChanged."
+          },
+          "previewToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The previewToken test_waf_rules returned for exactly this change. The default way to apply. A stale, expired, or mismatched token is refused (WafPreviewStale, WafPreviewExpired, WafPreviewInvalid); test the change again."
+          },
+          "directApply": {
+            "type": "boolean",
+            "description": "true applies without a test_waf_rules preview, for when the user explicitly asked to skip testing. Sent together with previewToken, the request is refused with WafConflictingApplyMode."
+          },
+          "highRiskChangeConfirmation": {
+            "type": "object",
+            "properties": {
+              "candidateHash": {
+                "type": "string",
+                "minLength": 1,
+                "description": "error.highRiskChange.candidateHash, copied unchanged."
+              },
+              "currentStateHash": {
+                "type": "string",
+                "minLength": 1,
+                "description": "error.highRiskChange.currentStateHash, copied unchanged."
+              },
+              "confirmationPhrase": {
+                "type": "string",
+                "minLength": 1,
+                "description": "error.highRiskChange.confirmationPhrase, copied unchanged."
+              },
+              "acknowledgedRiskIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The id of every entry in error.highRiskChange.risks."
+              },
+              "expiresAt": {
+                "type": "string",
+                "minLength": 1,
+                "description": "error.highRiskChange.expiresAt, copied unchanged."
+              },
+              "confirmationToken": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "description": "error.highRiskChange.confirmationToken, copied unchanged."
+              }
+            },
+            "required": [
+              "candidateHash",
+              "currentStateHash",
+              "confirmationPhrase",
+              "acknowledgedRiskIds",
+              "expiresAt",
+              "confirmationToken"
+            ],
+            "additionalProperties": false,
+            "description": "Only for resending after a HighRiskWafChange result, once the user has seen error.highRiskChange and explicitly confirmed it. Edited or expired values are refused with a new challenge."
+          }
+        },
+        "required": [
+          "site_id",
+          "ruleType",
+          "config",
+          "expectedSiteStateHash"
+        ],
+        "additionalProperties": false,
+        "description": "Replace the WHOLE configuration of one rule type, site-wide or on the listed domains, on the live firewall: entries left out of config are removed, so start from the current config in get_waf_rules. Default flow: get_waf_rules, then test_waf_rules, then this action with the returned previewToken. directApply skips the preview and is for an explicit user request to skip testing; previewToken and directApply together are refused. A HighRiskWafChange result changes nothing: show error.highRiskChange (targets, risks, confirmationPhrase) to the user, and only after the user confirms, resend the same request with highRiskChangeConfirmation filled from it, values copied exactly, confirmationToken included. Other expected failures return success: false with error.name, such as WafSiteStateChanged (read again), WafPreviewStale (test again), WafPartialMutation (error.recovery lists per-host results; read again and reconcile), and WafMutationRateLimited (retryAfterSeconds). Takes effect on live traffic immediately."
+      }
     }
   },
   {
@@ -23333,6 +24996,55 @@
       ],
       "additionalProperties": false,
       "description": "Change site-wide bot bypass immediately, preserving rules, omitted settings, and bot tokens. Requires a matching test_waf_settings previewToken, or directApply:true without a token. Stale state or previews are refused. Failures return success:false and error.name/message."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "bypassVerifiedBots": {
+                "description": "Whether verified bots bypass site WAF rules.",
+                "type": "boolean"
+              },
+              "bypassAuthorizedBots": {
+                "description": "Whether authorized bots bypass site WAF rules.",
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Site-wide bot bypass. The combined Bot bypass control uses the same value for both booleans. Omitted settings, rules, and bot tokens are preserved. Off subjects those bots to site rules and can affect indexing. Platform security still applies."
+          },
+          "expectedSiteStateHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The siteStateHash from the latest get_waf_rules call. If the site changed since that read, the request is refused with WafSiteStateChanged."
+          },
+          "previewToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The previewToken returned by test_waf_settings for exactly this site, settings, and expectedSiteStateHash. Stale, expired, or mismatched tokens are refused."
+          },
+          "directApply": {
+            "type": "boolean",
+            "description": "true applies without a test_waf_settings preview. Mutually exclusive with previewToken (WafConflictingApplyMode)."
+          }
+        },
+        "required": [
+          "site_id",
+          "settings",
+          "expectedSiteStateHash"
+        ],
+        "additionalProperties": false,
+        "description": "Change site-wide bot bypass immediately, preserving rules, omitted settings, and bot tokens. Requires a matching test_waf_settings previewToken, or directApply:true without a token. Stale state or previews are refused. Failures return success:false and error.name/message."
+      }
     }
   },
   {
@@ -23404,6 +25116,59 @@
       ],
       "additionalProperties": false,
       "description": "Delete one rule type, site-wide or from the listed domains, on the live firewall, keeping the other rule types, settings, and bot access. Default flow: get_waf_rules, then test_waf_rules with operation delete, then this action with the returned previewToken. directApply skips the preview and is for an explicit user request to skip testing; previewToken and directApply together are refused. Expected failures return success: false with error.name and error.message. Takes effect on live traffic immediately."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "Webflow site ID. Discover with data_sites_read_tool (list_sites)."
+          },
+          "ruleType": {
+            "type": "string",
+            "enum": [
+              "ipRules",
+              "geoRules",
+              "asnRules",
+              "userAgentRules"
+            ],
+            "description": "The rule type: ipRules (IP addresses and CIDR ranges), geoRules (countries), asnRules (network ASNs), or userAgentRules (User-Agent patterns)."
+          },
+          "domains": {
+            "description": "Connected custom domains to delete the rule type from, as named in get_waf_rules byDomain. Omit to delete it site-wide.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expectedSiteStateHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The siteStateHash from the latest get_waf_rules call. If the site changed since that read, the request is refused with WafSiteStateChanged."
+          },
+          "previewToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8192,
+            "description": "The previewToken test_waf_rules returned for exactly this change. The default way to apply. A stale, expired, or mismatched token is refused (WafPreviewStale, WafPreviewExpired, WafPreviewInvalid); test the change again."
+          },
+          "directApply": {
+            "type": "boolean",
+            "description": "true applies without a test_waf_rules preview, for when the user explicitly asked to skip testing. Sent together with previewToken, the request is refused with WafConflictingApplyMode."
+          }
+        },
+        "required": [
+          "site_id",
+          "ruleType",
+          "expectedSiteStateHash"
+        ],
+        "additionalProperties": false,
+        "description": "Delete one rule type, site-wide or from the listed domains, on the live firewall, keeping the other rule types, settings, and bot access. Default flow: get_waf_rules, then test_waf_rules with operation delete, then this action with the returned previewToken. directApply skips the preview and is for an explicit user request to skip testing; previewToken and directApply together are refused. Expected failures return success: false with error.name and error.message. Takes effect on live traffic immediately."
+      }
     }
   },
   {
@@ -23866,6 +25631,7 @@
     "builder": false,
     "direct": false,
     "channels": [
+      "stable",
       "beta"
     ],
     "schema": {
@@ -23930,7 +25696,11 @@
       ],
       "additionalProperties": false,
       "description": "Poll an async branch task by the taskId from the mutation's response until \"finished\" or \"failed\". Returns { taskId, status, taskType, branchId, siteId, createdOn, error?, nextActions }; status: queued|started|finished|failed; taskType: branch_create|branch_delete|branch_merge|branch_publish|branch_update. branchId is null until a create task finishes; on failed, read error.message and error.code. 404 branch_task_not_found for an unknown, non-branch, or other-site task."
-    }
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
+    },
+    "upstreamAlias": true
   },
   {
     "id": "data_releases_read_tool.get_site_branch",
@@ -24175,7 +25945,11 @@
       ],
       "additionalProperties": false,
       "description": "Poll an async branch task by the taskId from the mutation's response until \"finished\" or \"failed\". Returns { taskId, status, taskType, branchId, siteId, createdOn, error?, nextActions }; status: queued|started|finished|failed; taskType: branch_create|branch_delete|branch_merge|branch_publish|branch_update. branchId is null until a create task finishes; on failed, read error.message and error.code. 404 branch_task_not_found for an unknown, non-branch, or other-site task."
-    }
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
+    },
+    "upstreamAlias": true
   },
   {
     "id": "data_releases_write_tool.create_site_branch",
@@ -24348,7 +26122,7 @@
         "site_branch_id"
       ],
       "additionalProperties": false,
-      "description": "Update a Release from main; changes the Release, not main. Resolve every conflict from preview_site_branch_update, or the task fails unchanged. Poll get_branch_task_status (taskType \"branch_update\"). 409: a merge is running, or the Release is merged or busy. Not update_branch."
+      "description": "Update a Release from main; changes the Release, not main. Resolve every conflict from preview_site_branch_update, or the task fails unchanged. Poll data_pages_read_tool > get_branch_task_status (taskType \"branch_update\"). 409: a merge is running, or the Release is merged or busy. Not update_branch."
     }
   },
   {
@@ -24387,7 +26161,7 @@
         "site_branch_id"
       ],
       "additionalProperties": false,
-      "description": "Stage (publish to staging) a live Release (site branch). Returns { taskId, stagingDomain }; poll get_branch_task_status (taskType \"branch_publish\"); stagingDomain is the preview host once it succeeds. Not publish_branch (page branches) or publish_site (production). 409 conflict: another publish is running on the site; tell the user and try later. 409 branch_merge_in_progress: retry after the wait in the message."
+      "description": "Stage (publish to staging) a live Release (site branch). Returns { taskId, stagingDomain }; poll data_pages_read_tool > get_branch_task_status (taskType \"branch_publish\"); stagingDomain is the preview host once it succeeds. Not publish_branch (page branches) or publish_site (production). 409 conflict: another publish is running on the site; tell the user and try later. 409 branch_merge_in_progress: retry after the wait in the message."
     }
   },
   {
@@ -24427,7 +26201,7 @@
         "site_branch_id"
       ],
       "additionalProperties": false,
-      "description": "Merge a live Release (site branch) into main. Changes main; cannot be undone. get_site_branch_freshness says if it is ready; list_site_branch_changes lists what it changed. Returns { taskId, status: \"queued\", nextActions }; poll get_branch_task_status (taskType \"branch_merge\") until \"finished\" or \"failed\". 409 branch_merge_in_progress: a merge is running on the site; retry after the wait in the message. 409 conflict: already merged, a publish is running, or another task holds it. Not merge_branch (page branches)."
+      "description": "Merge a live Release (site branch) into main. Changes main; cannot be undone. get_site_branch_freshness says if it is ready; list_site_branch_changes lists what it changed. Returns { taskId, status: \"queued\", nextActions }; poll data_pages_read_tool > get_branch_task_status (taskType \"branch_merge\") until \"finished\" or \"failed\". 409 branch_merge_in_progress: a merge is running on the site; retry after the wait in the message. 409 conflict: already merged, a publish is running, or another task holds it. Not merge_branch (page branches)."
     }
   },
   {
@@ -24558,6 +26332,9 @@
       ],
       "additionalProperties": false,
       "description": "List a site's page folders, including folders that contain no pages. Returns each folder's id, parent folder id, title and slug; use a returned id as parentFolderId in create_page or update_page_settings."
+    },
+    "channelTools": {
+      "beta": "data_pages_read_tool"
     }
   },
   {
@@ -24607,6 +26384,35 @@
       ],
       "additionalProperties": false,
       "description": "Publish (launch) a campaign's landing page to exactly one target: custom_domain or publish_to_webflow_subdomain=true. Personalized campaigns: only the template page publishes, not page-variation changes. Returns { taskId, statusUrl }; poll get_campaign_task_status with type=publish_campaign (statusUrl isn't callable here). Confirmation on clients with form support. Max 1 publish per site per minute, across all campaigns."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site ID from list_campaign_hub_sites."
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": "Campaign id."
+          },
+          "custom_domain": {
+            "description": "Custom domain id (customDomains[].id from data_sites_read_tool > get_site).",
+            "type": "string"
+          },
+          "publish_to_webflow_subdomain": {
+            "description": "Target the site's webflow.io subdomain.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "site_id",
+          "campaign_id"
+        ],
+        "additionalProperties": false,
+        "description": "Publish (launch) a campaign's landing page to exactly one target: custom_domain or publish_to_webflow_subdomain=true. Personalized campaigns: only the template page publishes, not page-variation changes. Returns { taskId, statusUrl }; poll get_campaign_task_status with type=publish_campaign (statusUrl isn't callable here). Confirmation on clients with form support. Max 1 publish per site per minute, across all campaigns."
+      }
     }
   },
   {
@@ -24656,6 +26462,35 @@
       ],
       "additionalProperties": false,
       "description": "Unpublish a static campaign's landing page from exactly one target: custom_domain or unpublish_from_webflow_subdomain=true. Synchronous: returns { campaignId, pageId }; no polling. Personalized campaigns return 400. Page variations are unpublished with unpublish_page_variations. 404 if the campaign is missing or not live on that target. Confirmation on clients with form support. Max 1 unpublish per site per minute, across all campaigns."
+    },
+    "channelSchemas": {
+      "beta": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "description": "Site ID from list_campaign_hub_sites."
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": "Campaign id."
+          },
+          "custom_domain": {
+            "description": "Custom domain id (customDomains[].id from data_sites_read_tool > get_site).",
+            "type": "string"
+          },
+          "unpublish_from_webflow_subdomain": {
+            "description": "Target the site's webflow.io subdomain.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "site_id",
+          "campaign_id"
+        ],
+        "additionalProperties": false,
+        "description": "Unpublish a static campaign's landing page from exactly one target: custom_domain or unpublish_from_webflow_subdomain=true. Synchronous: returns { campaignId, pageId }; no polling. Personalized campaigns return 400. Page variations are unpublished with unpublish_page_variations. 404 if the campaign is missing or not live on that target. Confirmation on clients with form support. Max 1 unpublish per site per minute, across all campaigns."
+      }
     }
   },
   {
