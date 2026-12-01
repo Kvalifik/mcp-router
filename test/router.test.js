@@ -7,7 +7,7 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { Store } from '../src/store.js';
 import { OAuthManager, Provider } from '../src/oauth.js';
-import { Router, parseSiteList } from '../src/router.js';
+import { Router, listAuthorizedSites, parseSiteList } from '../src/router.js';
 import { createDashboard } from '../src/server.js';
 
 test('scheduled inventory sync respects freshness, grant isolation and disabled connections', async t => {
@@ -205,6 +205,24 @@ test('duplicate upstream client registration is rejected', t => {
   const { store, a, b } = fixture(t);
   new Provider(store, a, 'http://127.0.0.1:43127').saveClientInformation({ client_id: 'shared' });
   assert.throws(() => new Provider(store, b, 'http://127.0.0.1:43127').saveClientInformation({ client_id: 'shared' }));
+});
+
+test('authorized site inventory pages through the selected channel’s site-list tool', async () => {
+  for (const [channel, expectedTool] of [['stable', 'data_sites_tool'], ['beta', 'data_sites_read_tool']]) {
+    const offsets = [];
+    const client = { async callTool({ name, arguments: args }) {
+      assert.equal(name, expectedTool);
+      const { offset } = args.actions[0].list_sites;
+      offsets.push(offset);
+      const sites = [{ id: String(offset), displayName: 'Example' }];
+      return { content: [{ type: 'text', text: JSON.stringify({
+        action: 'list_sites', result: { sites, pagination: { hasMore: offset === 0 } }
+      }) }] };
+    } };
+    const sites = await listAuthorizedSites(client, {}, channel);
+    assert.deepEqual(offsets, [0, 1]);
+    assert.deepEqual(sites.map(site => site.id), ['0', '1']);
+  }
 });
 
 test('site parser accepts actual Webflow envelope and rejects errors and unfamiliar results', () => {

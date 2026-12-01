@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 — Restore Beta project access
+
+MCP Router can verify your existing Webflow Beta connection again.
+
+### What’s new
+
+- **Beta access checks.** Projects affected by the site-list change can return to Ready with their existing authorization. Choose **Retry check** to refresh immediately.
+- **Beta pages and sites.** Page reads and edits, site publishing, and Release task status checks use Webflow’s updated tools with your existing project permissions.
+- **Stable performance diagnostics.** Projects with Analytics Read and Custom code Read can check hosted pages for script issues on either channel.
+
 ## 0.12.0 — Router Activity and Shared Libraries
 
 See how your AI tools use Webflow and choose which projects can manage shared libraries.

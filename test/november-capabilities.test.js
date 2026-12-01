@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {operation,prepareArguments,checkOwnership,allowed,PERMISSIONS,validateWorkspacePermissions} from '../src/permissions.js';
+import {operation,prepareArguments,checkOwnership,allowed,PERMISSIONS,validateWorkspacePermissions,upstreamTool} from '../src/permissions.js';
 const site='a'.repeat(24),workspace='b'.repeat(24),brand='c'.repeat(24),topic='d'.repeat(24);
 const envelope=(action,result)=>({content:[{type:'text',text:JSON.stringify({action,result})}]});
 const client=handler=>({call:async(tool,args)=>{const action=Object.keys(args.actions[0]).find(k=>k!=='label');return envelope(action,await handler(tool,action,args.actions[0][action]));}});
@@ -46,9 +46,9 @@ test('bulk workspace removal retains separate Delete grant and verifies members 
  await checkOwnership(c,op,params,site);
  for(const changed of [{workspace_id:site},{member_ids:['foreign']},{invite_ids:['foreign']}])await assert.rejects(checkOwnership(c,op,{...params,...changed},site),/does not belong/);
 });
-test('performance diagnostics are Beta-only Analytics reads and verify an optional page',async()=>{
+test('performance diagnostics require both read grants and verify the selected page',async()=>{
  const op=operation('performance_audits_tool.audit_site_performance','beta');
- assert.deepEqual(op.channels,['beta']);assert.equal(op.permission,'analyze:read');assert.equal(op.mode,'read');assert.deepEqual(op.extraPermissions,['scripts:read']);
+ assert.deepEqual(op.channels,['stable','beta']);assert.equal(allowed({permissions:{'analyze:read':true}},op),false);assert.equal(op.permission,'analyze:read');assert.equal(op.mode,'read');assert.deepEqual(op.extraPermissions,['scripts:read']);
  assert.equal(prepareArguments(op,{},site).value.site_id,site);
  const c=client(()=>({pages:[{id:'page'}],pagination:{total:1}}));
  await checkOwnership(c,op,{page_id:'page'},site);
@@ -76,4 +76,19 @@ test('component CMS selections and new page/asset links reject foreign reference
  const c=client((tool,action)=>({get_collection_list:{collections:[{id:'collection'}]},list_collection_items:{items:[{id:'item'}]},list_pages:{pages:[{id:'page'}]},list_assets:{assets:[{id:'asset'}]}}[action]));
  await checkOwnership(c,op,{values:[{selected_item_ids:['item'],link_to_page_id:'page',link_to_asset_id:'asset'}]},site,'page');
  for(const value of [{selected_item_ids:['foreign']},{link_to_page_id:'foreign'},{link_to_asset_id:'foreign'}])await assert.rejects(checkOwnership(c,op,{values:[value]},site,'page'),/does not belong/);
+});
+
+test('Beta page, site and Release calls resolve the reviewed upstream family',()=>{
+ for(const [family,action,beta] of [
+  ['data_pages_tool','list_pages','data_pages_read_tool'],
+  ['data_pages_tool','create_page','data_pages_write_tool'],
+  ['data_sites_tool','get_site','data_sites_read_tool'],
+  ['data_sites_tool','publish_site','data_sites_write_tool'],
+  ['data_releases_read_tool','get_branch_task_status','data_pages_read_tool'],
+  ['data_releases_write_tool','get_branch_task_status','data_pages_read_tool'],
+ ]) {
+  const args={actions:[{[action]:{}}]};
+  assert.equal(upstreamTool(family,args,'beta'),beta);
+  assert.equal(upstreamTool(family,args,'stable'),family);
+ }
 });

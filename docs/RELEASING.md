@@ -703,3 +703,19 @@ migration checks.
 Both live channel inventories were captured on November 26 (39 Stable tools and 47 Beta). Both expose the same 18 Shared Libraries actions. The Managed controls mirror Webflow’s library read and write consent scopes. The read grant includes workspace library discovery and installation metadata. The management grant includes auto-install on future workspace sites. Explicitly targeted pushes require authorized destination projects. Existing projects and saved defaults acquire neither grant on upgrade.
 
 Campaign, component and Beta performance-audit descriptions now match upstream. Managed guidance accepts categories after the initial general guide and supplies library guidance with preparation when permitted. Webflow Home’s link wording changed; owner inventory and guidance utility exclusions still apply. Both catalogs retain the reviewed narrow CMS fieldData correction. There are no outstanding Dependabot PRs. Motion 14 and setup-node 7 were merged and exercised before this release. Library writes were tested with synthetic sites; live customer data was not mutated.
+
+## 0.12.1 compatibility review
+
+The December 1 captures cover all 40 Stable tools and 49 Beta tools. Beta split
+Pages and Sites into read and write families. The router retains its operation
+IDs, permission checks and site targeting, including for the two former Release
+task-status actions now served by Pages. Site inventory stays owner-managed.
+The other Beta schema changes update descriptions and references to those tools.
+Stable now provides the same performance diagnostics as Beta with the existing
+Analytics Read, Custom code Read and page ownership checks. The reviewed CMS
+custom-field export correction still applies on both channels.
+
+Dependency PR #77 updates Lucide and the Vite/Rolldown build chain, including
+platform binaries. It stays separate for UI and packaging validation. PR #78
+upgrades the Electron major version, including Chromium and Node.js changes.
+It stays separate for signed runtime and updater validation.
