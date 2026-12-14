@@ -95,6 +95,38 @@ test('protects a starting instance, fails closed on uncertain ownership and reco
   assert.equal(fs.readFileSync(lock, 'utf8'), '456', 'cleanup must preserve a replacement lock');
 });
 
+test('lock cleanup uses the timestamp finalized when the writer closes', async t => {
+  const {lock, acquire} = profile(t);
+  const fstat = fs.fstatSync;
+  const check = t.mock.method(fs, 'fstatSync', (...args) => {
+    const info = fstat(...args);
+    // Windows may report the previous change time while the write handle is open.
+    if (fs.existsSync(lock) && info.ino === fs.lstatSync(lock).ino) info.ctimeMs -= 10;
+    return info;
+  });
+  const release = await acquire();
+  check.mock.restore();
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+  await release();
+  assert.ok(!fs.existsSync(lock));
+});
+
+test('a lock replaced during close is never claimed or removed', async t => {
+  const {lock, acquire} = profile(t);
+  const closeFile = fs.closeSync;
+  const replace = t.mock.method(fs, 'closeSync', fd => {
+    const writer = fs.existsSync(lock) && fs.fstatSync(fd).ino === fs.lstatSync(lock).ino;
+    closeFile(fd);
+    if (writer) {
+      replace.mock.restore();
+      fs.renameSync(lock, lock + '.old');
+      fs.writeFileSync(lock, String(process.pid));
+    }
+  });
+  await assert.rejects(acquire(), {code:'starting'});
+  assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+});
+
 test('an active router wins even with a missing or empty lock and a different dashboard port', async t => {
   const {dir, lock, socket, start} = profile(t);
   const app = await start();

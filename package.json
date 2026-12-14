@@ -13,7 +13,7 @@
     "demo": "electron scripts/capture-readme.mjs --record",
     "build:mac": "npm run build:ui && node build.mjs",
     "mcp": "node src/stdio.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-reporter=spec test/*.test.js",
     "build:ui": "vite build",
     "build:desktop": "npm run build:ui && node build.mjs",
     "clean:dist": "python3 scripts/clean-dist.py"

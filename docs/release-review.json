@@ -1,7 +1,7 @@
 {
   "version": "0.12.2",
-  "reviewedAt": "2026-12-14T08:25:11.698Z",
-  "sourceDigest": "bc0e036bd17c2e8ca691f6aaed1b708bebedcf186410db45772fff2c12cb2f0a",
+  "reviewedAt": "2026-12-14T08:31:42.190Z",
+  "sourceDigest": "7a670216f785b0f3fe6e809b032d47eb3275c0de5e49ee71d68237100ee7f023",
   "channels": {
     "stable": {
       "status": "reviewed",

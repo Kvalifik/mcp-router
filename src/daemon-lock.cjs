@@ -7,7 +7,8 @@ const {setTimeout: delay} = require('node:timers/promises');
 const {StartupError, startupError} = require('./startup-errors.cjs');
 
 const stat = file => fs.lstatSync(file, {throwIfNoEntry:false});
-const sameFile = (a, b) => a && b && a.dev === b.dev && a.ino === b.ino && a.ctimeMs === b.ctimeMs;
+const sameEntry = (a, b) => a && b && a.dev === b.dev && a.ino === b.ino;
+const sameFile = (a, b) => sameEntry(a, b) && a.ctimeMs === b.ctimeMs;
 
 function processMayOwnLock(file, info) {
   if (!info.isFile()) throw new StartupError('lock');
@@ -104,11 +105,12 @@ function removeOwnedLock(file, owned) {
 }
 
 function publishLock(file) {
-  let descriptor, owned;
+  const pid = String(process.pid);
+  let descriptor, written;
   try {
     descriptor = fs.openSync(file, 'wx', 0o600);
-    fs.writeFileSync(descriptor, String(process.pid));
-    owned = fs.fstatSync(descriptor);
+    fs.writeFileSync(descriptor, pid);
+    written = fs.fstatSync(descriptor);
   } catch (error) {
     if (descriptor !== undefined) removeOwnedLock(file, fs.fstatSync(descriptor));
     if (error.code === 'EEXIST') throw new StartupError('starting');
@@ -116,6 +118,11 @@ function publishLock(file) {
   } finally {
     if (descriptor !== undefined) fs.closeSync(descriptor);
   }
+  // Windows can finalize the change timestamp on close. Verify the file
+  // and PID before recording that final timestamp for strict exit cleanup.
+  const owned = stat(file);
+  if (!sameEntry(written, owned) || !owned.isFile() || owned.size !== pid.length ||
+      fs.readFileSync(file, 'utf8') !== pid) throw new StartupError('starting');
   function release() {
     process.off('exit', release);
     removeOwnedLock(file, owned);
