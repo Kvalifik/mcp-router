@@ -10,8 +10,11 @@ import { randomBytes, createCipheriv, createDecipheriv, createHash } from 'node:
 export const fingerprint = value => value ? createHash('sha256').update(value).digest('hex').slice(0, 12) : null;
 const securedDirectory = Symbol('securedDirectory');
 export class Store extends EventEmitter {
-  static async open(dir) {
+  static async open(dir, {beforeVault} = {}) {
     await privateDirectories.privateDirectoryAsync(dir);
+    // Let the daemon claim its endpoints in the secured directory without
+    // applying Windows inheritance a second time to an already published lock.
+    if (beforeVault) await beforeVault();
     return new Store(dir, securedDirectory);
   }
   constructor(dir, secured) {

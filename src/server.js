@@ -2,7 +2,6 @@ import { agentFeedback } from './agent-errors.js';
 import http from 'node:http';
 import access from './access-status.cjs';
 import paths from './paths.cjs';
-import privateDirectories from './private-directory.cjs';
 import daemonLock from './daemon-lock.cjs';
 import startup from './startup-errors.cjs';
 import { once } from 'node:events';
@@ -208,15 +207,15 @@ export async function main({dir = DATA_DIR, port = Number(process.env.ROUTER_POR
   const ipc = http.createServer(pending), dashboard = http.createServer(pending);
   let stage = 'directory', release;
   try {
-    await privateDirectories.privateDirectoryAsync(dir);
-    stage = 'lock';
-    release = await daemonLock.acquireDaemonLock(dir, socket, ipc);
-    stage = 'dashboard';
-    dashboard.listen(port, '127.0.0.1');
-    await once(dashboard, 'listening');
-
-    stage = 'vault';
-    const store = await Store.open(dir), oauth = new OAuthManager(store, origin), router = new Router(store, oauth, {confirmAction});
+    const store = await Store.open(dir, {beforeVault: async () => {
+      stage = 'lock';
+      release = await daemonLock.acquireDaemonLock(dir, socket, ipc);
+      stage = 'dashboard';
+      dashboard.listen(port, '127.0.0.1');
+      await once(dashboard, 'listening');
+      stage = 'vault';
+    }});
+    const oauth = new OAuthManager(store, origin), router = new Router(store, oauth, {confirmAction});
     const managementToken = nonce(), loginTicket = nonce(), ipcToken = windows ? nonce() : null;
     stage = 'directory';
     if (ipcToken) fs.writeFileSync(path.join(dir, 'ipc-token'), ipcToken, {mode:0o600});

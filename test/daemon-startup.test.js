@@ -11,6 +11,7 @@ import { main } from '../src/server.js';
 import { Store } from '../src/store.js';
 import { Router } from '../src/router.js';
 import paths from '../src/paths.cjs';
+import privateDirectories from '../src/private-directory.cjs';
 import locks from '../src/daemon-lock.cjs';
 import startup from '../src/startup-errors.cjs';
 
@@ -125,6 +126,44 @@ test('a lock replaced during close is never claimed or removed', async t => {
   });
   await assert.rejects(acquire(), {code:'starting'});
   assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid));
+});
+
+test('startup secures the directory once, before publishing the lock or opening the vault', async t => {
+  const {dir, lock, start} = profile(t);
+  const secure = privateDirectories.privateDirectoryAsync;
+  const calls = [];
+  t.mock.method(privateDirectories, 'privateDirectoryAsync', async target => {
+    calls.push({target, locked:fs.existsSync(lock), key:fs.existsSync(path.join(dir, 'vault.key'))});
+    return secure(target);
+  });
+  const {dashboard, ipc} = await start();
+  await close(dashboard);
+  await close(ipc);
+  assert.deepEqual(calls, [{target:dir, locked:false, key:false}]);
+  assert.ok(!fs.existsSync(lock));
+});
+
+test('permission changes after startup keep the original lock eligible for cleanup', async t => {
+  const {dir, lock, acquire} = profile(t);
+  const release = await acquire();
+  // Another launch can refresh inherited access rules while a router is running.
+  if (process.platform === 'win32') {
+    await privateDirectories.privateDirectoryAsync(dir);
+  } else {
+    fs.chmodSync(lock, 0o400);
+    fs.chmodSync(lock, 0o600);
+  }
+  await release();
+  assert.ok(!fs.existsSync(lock));
+});
+
+test('cleanup preserves a PID overwritten in place', async t => {
+  const {lock, acquire} = profile(t);
+  const release = await acquire();
+  const replacement = String(process.pid).replace(/^./, c => c === '1' ? '2' : '1');
+  fs.writeFileSync(lock, replacement);
+  await release();
+  assert.equal(fs.readFileSync(lock, 'utf8'), replacement);
 });
 
 test('an active router wins even with a missing or empty lock and a different dashboard port', async t => {

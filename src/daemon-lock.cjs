@@ -98,9 +98,21 @@ async function acquireDaemonLock(dir, socket, ipc) {
   return publishLock(file);
 }
 
-function removeOwnedLock(file, owned) {
+function removeOwnedLock(file, owned, pid) {
   try {
-    if (sameFile(owned, stat(file))) fs.unlinkSync(file);
+    const current = stat(file);
+    if (pid === undefined) {
+      // The write failed while the descriptor was still open.
+      if (sameFile(owned, current)) fs.unlinkSync(file);
+      return;
+    }
+    // A competing launch can refresh inherited Windows permissions, changing
+    // ctime without changing the file or its contents. Check both, then guard
+    // against replacement during the read with a fresh metadata comparison.
+    if (!sameEntry(owned, current) || !current.isFile() ||
+        owned.birthtimeMs !== current.birthtimeMs || owned.mtimeMs !== current.mtimeMs ||
+        current.size !== pid.length || fs.readFileSync(file, 'utf8') !== pid) return;
+    if (sameFile(current, stat(file))) fs.unlinkSync(file);
   } catch { /* A later launch can recover a leftover lock. */ }
 }
 
@@ -118,14 +130,14 @@ function publishLock(file) {
   } finally {
     if (descriptor !== undefined) fs.closeSync(descriptor);
   }
-  // Windows can finalize the change timestamp on close. Verify the file
-  // and PID before recording that final timestamp for strict exit cleanup.
+  // Windows can finalize write timestamps on close. Verify the file and
+  // PID before recording its final metadata for exit cleanup.
   const owned = stat(file);
   if (!sameEntry(written, owned) || !owned.isFile() || owned.size !== pid.length ||
       fs.readFileSync(file, 'utf8') !== pid) throw new StartupError('starting');
   function release() {
     process.off('exit', release);
-    removeOwnedLock(file, owned);
+    removeOwnedLock(file, owned, pid);
   }
   process.once('exit', release);
   return release;
