@@ -7,7 +7,18 @@ const origin = 'http://127.0.0.1:43127';
 let win, popover, tray, openingPopover = false;
 app.setName('MCP Router');
 const { migrateUserData } = require('./paths.cjs');
-app.setPath('userData', migrateUserData(app.getPath('appData')));
+const { startupError } = require('./startup-errors.cjs');
+function startupFailed(error, stage) {
+  dialog.showErrorBox('MCP Router could not start', startupError(error, stage).message);
+  app.quit();
+}
+const { confirmAction } = require('./action-confirmation.cjs');
+try {
+  app.setPath('userData', migrateUserData(app.getPath('appData')));
+} catch (error) {
+  startupFailed(error, 'directory');
+  return;
+}
 process.env.ROUTER_DATA_DIR = path.join(app.getPath('userData'), 'router');
 process.env.ROUTER_PORT = '43127';
 const { offerApplicationMove, explainBlockedApplicationMove } = require('./mac-install.cjs');
@@ -16,11 +27,12 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { win?.show(); win?.focus(); });
+  let stage = 'desktop';
   app.whenReady().then(async () => {
     if (await offerApplicationMove({ app, dialog })) return;
     app.setAboutPanelOptions({ applicationName: 'MCP Router', applicationVersion: app.getVersion(), copyright: `Copyright © ${new Date().getFullYear()} Kvalifik ApS`, credits: 'Connect multiple Webflow workspaces to your AI tools through one MCP connection. Independent software; not affiliated with or endorsed by Webflow or connected AI providers. contact@kvalifik.dk' });
     const { main } = await import('./server.js');
-    const { managementToken, router } = await main();
+    const { managementToken, router } = await main({confirmAction:target => confirmAction(dialog, target)});
     const allowed = event => [win, popover].some(window => window && !window.isDestroyed() && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame) && event.senderFrame?.url === origin + '/';
     const { MODES, menuBarMode, menuBarStatus, menuBarTitle, popoverBounds, createTrayTextUpdater } = require('./menu-bar.cjs');
     const trayIcons = Object.fromEntries([['normal','MCPRouterTemplate'],['warning','MCPRouterWarningTemplate'],['update','MCPRouterUpdateTemplate']].map(([key,name])=>{
@@ -198,6 +210,7 @@ if (!app.requestSingleInstanceLock()) {
       connecting = true;
       try { return await integrations.connect(id); } finally { connecting = false; }
     });
+    stage = 'window';
     win = new BrowserWindow({ width: 860, height: 640, minWidth: 640, minHeight: 440, title: 'MCP Router', backgroundColor: '#f6f7f9',
       ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 16, y: 25 } } : {}),
       ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', autoHideMenuBar: true, titleBarOverlay: { color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#fafafa' : '#18181b', height: 64 } } : {}),
@@ -219,13 +232,11 @@ if (!app.requestSingleInstanceLock()) {
     ]));
     await win.webContents.session.cookies.set({url:origin, name:'router_session', value:managementToken, httpOnly:true, sameSite:'strict', path:'/'});
     await win.loadURL(origin);
+    stage = 'desktop';
     updateTray();
     router.store.on('change', updateTray);
     app.once('before-quit',()=>{router.store.off('change', updateTray);tray?.destroy();});
-  }).catch(error => {
-    dialog.showErrorBox('MCP Router could not start', error.code === 'EADDRINUSE' ? 'Port 43127 is in use. Quit the browser POC or another router instance, then reopen this app.' : 'Another router may be running, or its data directory is unavailable. Quit the other router and try again.');
-    app.quit();
-  });
+  }).catch(error => startupFailed(error, stage));
   app.on('before-quit', () => { app.isQuitting = true; });
   app.on('activate', (_event, hasVisibleWindows) => {
     // Activating the menu bar panel must not also reveal the main window.

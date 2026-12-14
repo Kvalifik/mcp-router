@@ -39,7 +39,7 @@ test('workspace AEO uses explicit default-off workspace grants and validates bra
 });
 test('bulk workspace removal retains separate Delete grant and verifies members and invites',async()=>{
  const op=operation('data_members_tool.bulk_remove_workspace_members','beta');
- assert.equal(op.permission,'workspace_members:delete');assert.equal(op.scope,'workspace');assert.deepEqual(op.channels,['beta']);
+ assert.equal(op.permission,'workspace_members:delete');assert.equal(op.scope,'workspace');assert.deepEqual(op.channels,['stable','beta']);
  assert.equal(allowed({permissions:{'site_access:delete':true}},op),false);
  const c=client((tool,action)=>action==='get_site'?{id:site,workspaceId:workspace}:{members:[{id:'member'}],invites:[{id:'invite'}],pagination:{nextCursor:null}});
  const params={workspace_id:workspace,member_ids:['member'],invite_ids:['invite']};
@@ -83,7 +83,10 @@ test('Beta page, site and Release calls resolve the reviewed upstream family',()
   ['data_pages_tool','list_pages','data_pages_read_tool'],
   ['data_pages_tool','create_page','data_pages_write_tool'],
   ['data_sites_tool','get_site','data_sites_read_tool'],
-  ['data_sites_tool','publish_site','data_sites_write_tool'],
+  ['data_sites_tool','publish_site','data_publish_tool'],
+  ['data_pages_tool','publish_branch','data_publish_tool'],
+  ['data_cms_tool','publish_collection_items','data_publish_tool'],
+  ['data_cms_tool','unpublish_collection_items','data_publish_tool'],
   ['data_releases_read_tool','get_branch_task_status','data_pages_read_tool'],
   ['data_releases_write_tool','get_branch_task_status','data_pages_read_tool'],
  ]) {

@@ -16,7 +16,13 @@ function fixture(t) {
 test('discovered projects are complete, disabled, default-permissioned and invisible to MCP',async t=>{
  const {store,router,id}=fixture(t);syncProjects(store,id);
  const projects=Object.values(store.data.projects);assert.equal(projects.length,2);
- for(const p of projects){assert.equal(p.enabled,false);assert.equal(Object.values(permissions(p)).filter(Boolean).length,PERMISSIONS.length);}
+ for(const p of projects){
+  assert.equal(p.enabled,false);
+  for(const key of PERMISSIONS)assert.equal(permissions(p)[key], !/^(backups|release_reviews):/.test(key), key);
+ }
+ for(const key of ['backups:read','backups:write','backups:restore','release_reviews:read','release_reviews:write']){
+  assert.throws(()=>router.setDefaultPermissions({[key]:true}),/individually/);
+ }
  assert.deepEqual(await router.call('list_projects'),[]);assert.equal(store.connection(id).name,'Real workspace');
  syncProjects(store,id);assert.equal(Object.keys(store.data.projects).length,2);
 });

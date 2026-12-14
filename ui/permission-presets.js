@@ -1,4 +1,7 @@
+import { requiresOptIn } from '../src/permission-options.js';
+
 function includedInPreset(key, type) {
+  if (requiresOptIn(key)) return false;
   if (type === 'all') return true;
   // Library management includes uninstallation and sharing a new version.
   if (key === 'libraries:write') return false;
@@ -16,6 +19,8 @@ export function accessLabel(keys, grants) {
   if (!enabled.length) return 'No permissions';
   if (enabled.length === keys.length) return 'Full access';
   const matches = type => keys.every(key => !!grants[key] === includedInPreset(key, type));
+  if (matches('all')) return 'Standard access';
+  if (enabled.some(requiresOptIn)) return 'Custom access';
   if (matches('no-publishing')) return 'No publishing';
   if (matches('read-write')) return 'Read & write';
   if (enabled.every(key => key.endsWith(':read'))) return 'Read-only';

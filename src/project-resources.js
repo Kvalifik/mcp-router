@@ -6,14 +6,73 @@ const object = value => value && typeof value === 'object' && !Array.isArray(val
 const id = value => typeof value === 'string' && value.length > 0;
 const envelope = (action, result) => ({content:[{type:'text',text:JSON.stringify({action,result})}]});
 
-export async function checkProjectResources(client, op, value, siteId, owns, resultOf) {
+export async function checkProjectResources(client, op, value, siteId, owns, resultOf, verified = {}) {
+  const read = async (tool,action,params) => resultOf(await client.call(tool,{actions:[{label:'Verify project resource ownership',[action]:params}]}),action);
+  if (op.area === 'backups') {
+    // Both task endpoints require the injected site ID. Backup identifiers
+    // must also appear in this site's inventory before viewing or restoring.
+    if ('task_id' in value && !id(value.task_id)) invalid();
+    if (!('backup_id' in value)) return;
+    if (!id(value.backup_id)) invalid();
+    let offset = 0;
+    for (let page = 0; page < 100; page++) {
+      const {backups, pagination} = await read('data_site_backups_tool', 'list_site_backups', {site_id:siteId, limit:100, offset});
+      if (!Array.isArray(backups) || backups.some(row => !id(row?.id)) ||
+          pagination?.offset !== offset || !Number.isSafeInteger(pagination.total) ||
+          pagination.total < offset + backups.length) invalid();
+      const match = backups.find(row => row.id === value.backup_id);
+      if (match) {
+        verified.backupCreatedOn = match.createdOn;
+        return;
+      }
+      offset += backups.length;
+      if (offset >= pagination.total) denied();
+      if (!backups.length) invalid();
+    }
+    invalid();
+  }
+  if (op.area === 'release_reviews') {
+    // Branch membership was verified by checkOwnership. A review ID and
+    // reminder address must belong to that Release's latest review.
+    if (value.review_id) {
+      const {review} = await read('data_releases_read_tool', 'get_site_branch_review', {
+        site_id:siteId, site_branch_id:value.site_branch_id
+      });
+      if (review?.id !== value.review_id) denied();
+      if (value.email && (!Array.isArray(review.reviewers) ||
+          !review.reviewers.some(row => typeof row?.email === 'string' && row.email.toLowerCase() === value.email.toLowerCase()))) denied();
+    }
+    if (value.reviewer_emails) {
+      const recipients = [...value.reviewer_emails, ...(value.optional_reviewer_emails || [])].map(email => email.toLowerCase());
+      if (new Set(recipients).size !== recipients.length) invalid();
+    }
+    return;
+  }
+  if ((op.id === 'data_element_tool.set_image_asset' || op.tool === 'audit_tools') &&
+      (value.locale_id !== undefined || value.locale_tag !== undefined)) {
+    if ((value.locale_id !== undefined && value.locale_tag !== undefined) ||
+        !id(value.locale_id ?? value.locale_tag)) invalid();
+    const site = resultOf(await client.call('data_sites_tool', {actions:[
+      {label:'Verify secondary locale', get_site:{site_id:siteId}}
+    ]}), 'get_site');
+    const secondary = site?.locales?.secondary;
+    if (site?.id !== siteId || !Array.isArray(secondary) || !secondary.some(locale =>
+      value.locale_id !== undefined ? locale?.id === value.locale_id : locale?.tag === value.locale_tag)) denied();
+  }
   if (op.area === 'libraries') {
     const list = async action => {
       const result = resultOf(await client.call(op.tool,{actions:[{label:'Verify library membership',[action]:{site_id:siteId}}]}),action);
       const rows = Array.isArray(result) ? result : result?.libraries;
-      if (!Array.isArray(rows) || rows.some(row => !id(row?.id))) invalid();
+      if (!Array.isArray(rows) || rows.some(row => !id(row?.id)) || result?.pagination?.hasMore ||
+          result?.pagination?.nextCursor || result?.pagination?.total > rows.length) invalid();
       return rows;
     };
+    if (op.action === 'update_library_tag_styles') {
+      const current = await list('get_library_tag_styles');
+      const ids = new Set(current.map(row => row.id));
+      if (ids.size !== current.length || value.libraries.length !== ids.size ||
+          value.libraries.some(row => !ids.delete(row.id))) denied();
+    }
     if (['install_library','start_library_install_changelog','uninstall_library'].includes(op.action)) {
       const installed = op.action === 'uninstall_library';
       const rows = await list(installed ? 'list_installed_libraries' : 'list_libraries');
@@ -34,7 +93,6 @@ export async function checkProjectResources(client, op, value, siteId, owns, res
     return;
   }
   if(!['data_apps_tool','data_campaigns_tool','data_members_tool','data_optimize_tool','data_aeo_brand_presences_tool'].includes(op.tool))return;
-  const read = async (tool,action,params) => resultOf(await client.call(tool,{actions:[{label:'Verify project resource ownership',[action]:params}]}),action);
   const cache=new Map();
   async function workspace() {
     if(!cache.has('workspace')) {
@@ -80,10 +138,24 @@ export async function checkProjectResources(client, op, value, siteId, owns, res
       const brand=await read(op.tool,'get_brand_presence',{workspace_id:value.workspace_id,brand_presence_id:value.brand_presence_id});
       if(brand?.id!==value.brand_presence_id || brand.workspaceId!==value.workspace_id)denied();
     }
+    if (op.action === 'move_prompts') {
+      const scope = {workspace_id:value.workspace_id, brand_presence_id:value.brand_presence_id};
+      const requested = new Set(value.prompts.map(row => row.id));
+      if (requested.size !== value.prompts.length) invalid();
+      // These two inventories are unpaginated, including for a 100-item move.
+      for (const field of ['topics','prompts']) {
+        const rows = (await read(op.tool,'list_' + field,scope))?.[field];
+        if (!Array.isArray(rows) || rows.some(row => !id(row?.id))) invalid();
+        const ids = new Set(rows.map(row => row.id));
+        if (value.prompts.some(row => !ids.has(field === 'topics' ? row.topicId : row.id))) denied();
+      }
+      return;
+    }
     const topics=[value.topic_id,value.topicId,...(value.prompts||[]).map(p=>p.topicId)].filter(Boolean);
     for(const topic of new Set(topics)) {
       const result=await read(op.tool,'get_topic',{workspace_id:value.workspace_id,brand_presence_id:value.brand_presence_id,topic_id:topic});
       if(result?.id!==topic)denied(); // Upstream verifies brand membership with this scoped endpoint.
+      if (op.action === 'archive_topic') verified.topicName = result.name;
     }
     if(value.prompt_id) {
       const result=await read(op.tool,'get_prompt',{workspace_id:value.workspace_id,brand_presence_id:value.brand_presence_id,prompt_id:value.prompt_id});

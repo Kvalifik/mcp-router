@@ -29,8 +29,8 @@ Successful captures close the Vite server and use `app.quit()` for normal window
 shutdown, then remove the temporary profile on the `quit` event. Do not kill the
 capture process or remove its profile while Chromium is still using it.
 
-The capture retries fully transparent window images up to three times and fails
-if macOS still returns a blank capture. Review both PNGs after regenerating them, especially when layout or permission
+The capture makes up to three attempts if the window becomes inactive or macOS
+returns a fully transparent image. Review both PNGs after regenerating them, especially when layout or permission
 groups change. Demo names and presets live in `scripts/capture-readme.mjs`.
 The overview represents a user who has already set up Claude Desktop. Its
 registration lives in the temporary demo profile.
@@ -92,6 +92,8 @@ For the same interaction checks without replacing screenshots, use
 `npx electron scripts/capture-readme.mjs --verify-attention`.
 This also verifies the connection menu's Connection permissions dialog, its
 default-off state and scope explanation, and saving without changing project grants.
+It checks that backup, restore, Release review, prompt move and topic archive
+switches start off and can be changed independently.
 The Direct check covers individual sites with no workspace metadata and update
 notifications beneath the toolbar while About is open. It also exercises the
 Kvalifik link, Apps, Settings, Activity and compact expand button during an

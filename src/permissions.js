@@ -9,7 +9,7 @@ export function validateConnectionPermissions(value) {
   if(!value||typeof value!=='object'||Array.isArray(value)||Object.entries(value).some(([k,v])=>!CONNECTION_PERMISSIONS.includes(k)||typeof v!=='boolean'))throw new Error('Invalid connection permissions');
   return {...value};
 }
-export const WORKSPACE_PERMISSIONS = ['workspace_members:read','workspace_members:write','workspace_members:delete','workspace_aeo:read','workspace_aeo:write'];
+export const WORKSPACE_PERMISSIONS = ['workspace_members:read','workspace_members:write','workspace_members:delete','workspace_aeo:read','workspace_aeo:write','workspace_aeo:move','workspace_aeo:archive'];
 export const GROUPS = [...new Map(CATALOG.filter(o=>!o.scope).map(o => [o.area, { area: o.area, title: o.title, modes: [...new Set(CATALOG.filter(x => x.area === o.area).map(x => x.mode))] }])).values()];
 export function permissions(p) { return p.permissions || { 'site:read': !!p.read }; }
 export function validatePermissions(value) {
@@ -114,7 +114,7 @@ const lists = {
   form: ['data_forms_tool','list_forms','site_id','forms'],
   webhook: ['data_webhook_tool','list_webhooks','site_id','webhooks']
 };
-export async function checkOwnership(client, op, value, siteId, pageId) {
+export async function checkOwnership(client, op, value, siteId, pageId, verified = {}) {
   const cache=new Map();
   async function owns(kind,id) {
     if(typeof id!=='string'||!id)throw new Error('Invalid resource ID');
@@ -252,9 +252,9 @@ export async function checkOwnership(client, op, value, siteId, pageId) {
     const current=await readBranches({});
     if(current.pagination?.hasMore || current.pagination?.nextCursor)throw new Error('Cannot verify resource ownership');
     let found=current.branches.some(branch=>value.cms_branch_id?branch.cmsBranchId===value.cms_branch_id:branch.id===value.site_branch_id);
-    // Only the read-only change history supports merged Releases. Never make
+    // Only read-only history operations support merged Releases. Never make
     // archived branches eligible for working-page or lifecycle mutations.
-    if(!found && op.tool==='data_releases_read_tool' && ['list_site_branch_changes','get_site_branch'].includes(op.action)) {
+    if(!found && op.tool==='data_releases_read_tool' && ['list_site_branch_changes','get_site_branch','get_site_branch_review','list_site_branch_review_events'].includes(op.action)) {
       let cursor;const seen=new Set();
       for(let page=0;page<100;page++) {
         const {branches,pagination}=await readBranches({statusGroup:'merged',limit:100,...(cursor?{cursor}:{})});
@@ -298,7 +298,7 @@ export async function checkOwnership(client, op, value, siteId, pageId) {
     if(!found)throw new Error('Resource does not belong to this project');
     const {page_id,...rest}=value;walked=rest;
   }
-  const filterResponse=await checkProjectResources(client,op,value,siteId,owns,resultOf);
+  const filterResponse=await checkProjectResources(client,op,value,siteId,owns,resultOf,verified);
   async function walk(node,parent='') {
     if(!node||typeof node!=='object')return;
     for(const [key,v] of Object.entries(node)) {

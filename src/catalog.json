@@ -2514,6 +2514,9 @@
       ],
       "additionalProperties": false,
       "description": "Publish CMS collection items to the live site in one or more CMS locales per item."
+    },
+    "channelTools": {
+      "beta": "data_publish_tool"
     }
   },
   {
@@ -2578,6 +2581,9 @@
       ],
       "additionalProperties": false,
       "description": "Unpublish up to 100 live CMS items per call: removes them from the live site and reverts them to draft (isDraft=true)."
+    },
+    "channelTools": {
+      "beta": "data_publish_tool"
     }
   },
   {
@@ -4374,7 +4380,7 @@
       "description": "Enqueue an async task that publishes ONLY the branch's page preview to its configured staging domain \u2014 production domains are not published and nothing is merged. Returns { taskId, status: \"queued\", stagingDomain, publishedOn, nextActions }; publishedOn is the trigger time, not completion \u2014 poll get_branch_task_status (taskType \"branch_publish\"). 409 branch_publish_failed if no staging domain is configured; 404 branch_not_found. The staging domain also appears on list_branches and get_branch_details."
     },
     "channelTools": {
-      "beta": "data_pages_write_tool"
+      "beta": "data_publish_tool"
     },
     "channelSchemas": {
       "beta": {
@@ -5653,7 +5659,7 @@
       "description": "Publish a site to production. By default this publishes the entire site, making the latest changes live on the specified domains. To publish only a single page (Single Page Publishing), pass the optional pageId; in that case only that page is published and CMS items are not published. Site-branch pages cannot be published here \u2014 merge into main first, or stage the site branch for preview. Publishing is limited to one publish per site per minute, and a single-page publish counts toward the same limit; a full-site publish includes every pending page change."
     },
     "channelTools": {
-      "beta": "data_sites_write_tool"
+      "beta": "data_publish_tool"
     }
   },
   {
@@ -13002,6 +13008,15 @@
           "description": "The `id` object of a Designer element \u2014 two fields, not a single string. Copy it verbatim from the tool result that returned the element."
         },
         "image_asset_id": {
+          "type": "string",
+          "description": "The image asset id to set on the element."
+        },
+        "locale_id": {
+          "description": "The id of a secondary locale to set the image for. Omit it, and locale_tag, to set the primary image.",
+          "type": "string"
+        },
+        "locale_tag": {
+          "description": "The tag of a secondary locale, e.g. \"en-US\", to set the image for. Use instead of locale_id.",
           "type": "string"
         },
         "scope_component_id": {
@@ -13014,7 +13029,7 @@
         "image_asset_id"
       ],
       "additionalProperties": false,
-      "description": "Set image asset on the image element"
+      "description": "Set image asset on the image element. Pass locale_id or locale_tag to set it for a secondary locale instead of the primary one."
     }
   },
   {
@@ -21647,7 +21662,7 @@
         "campaign_id"
       ],
       "additionalProperties": false,
-      "description": "List page variations & field matrix. Pass site_id, campaign_id; optional limit/offset. Returns { fields: [{ fieldSlug, name, type }], variations: [{ pageVariationId, name, slug, fieldValues }], pagination, hasMore, nextOffset }. Pagination applies to variations only; all fields always returned. fieldSlug keys feed bulk_update_page_variations. Returns 404 if the campaign does not exist."
+      "description": "List page variations & field matrix. Pass site_id, campaign_id; optional limit/offset. Returns { fields: [{ fieldSlug, name, type }], variations: [{ pageVariationId, name, slug, fieldValues, status, lastPublished }], pagination, hasMore, nextOffset }. status indicates the variation's publish state: draft (never published or unpublished), published (live without pending changes), publishedWithChanges (live with unpublished edits), or archived. lastPublished is the variation's last publish time (ISO 8601 UTC string), or null when never published or after unpublishing. Pagination applies to variations only; all fields always returned. fieldSlug keys feed bulk_update_page_variations. Returns 404 if the campaign does not exist."
     }
   },
   {
@@ -26259,6 +26274,7 @@
     "builder": false,
     "direct": false,
     "channels": [
+      "stable",
       "beta"
     ],
     "schema": {
@@ -27212,7 +27228,7 @@
         "site_id"
       ],
       "additionalProperties": false,
-      "description": "Share this site's library and publish a new version with its current components, variables and assets. Use it for the first share and a new version; to re-share an unshared library with no new version, use update_library_settings (shared: true). Code libraries (type CODE_LIBRARY) are shared from the Webflow CLI instead. 402 library_limit_reached: the plan's library limit was reached. 409 library_task_in_progress: the site is busy. Asynchronous: returns {status: 'pending'}; poll get_library_share_status (same site_id)."
+      "description": "Share this site's library and publish a new version with its current components, variables and assets. Use it for the first share and a new version; to re-share an unshared library with no new version, use update_library_settings (shared: true). Code libraries (type CODE_LIBRARY) are shared with the Webflow CLI (npx webflow devlink import; see the libraries guide) instead. 402 library_limit_reached: the plan's library limit was reached. 409 library_task_in_progress: the site is busy. Asynchronous: returns {status: 'pending'}; poll get_library_share_status (same site_id)."
     }
   },
   {
@@ -27367,6 +27383,939 @@
       ],
       "additionalProperties": false,
       "description": "Unshare this site's library (confirm with the user first), re-share an unshared one with no new version, or toggle auto-install. Synchronous: returns the updated library, as get_site_library does."
+    }
+  },
+  {
+    "id": "data_libraries_tool.get_library_tag_styles",
+    "tool": "data_libraries_tool",
+    "action": "get_library_tag_styles",
+    "area": "libraries",
+    "title": "Shared Libraries",
+    "mode": "read",
+    "permission": "libraries:read",
+    "extraPermissions": [
+      "style:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "stable",
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "The site ID."
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Get the site's library tag styles: the installed libraries that have tag styles, highest priority first, as the Designer's Manage library tag styles panel orders them. Each entry is {id, profileId, displayName, active}: id is the installed version id from list_installed_libraries, and active says whether the library's tag styles apply to the site. When two active libraries style the same tag, the higher one wins."
+    }
+  },
+  {
+    "id": "data_libraries_tool.update_library_tag_styles",
+    "tool": "data_libraries_tool",
+    "action": "update_library_tag_styles",
+    "area": "libraries",
+    "title": "Shared Libraries",
+    "mode": "write",
+    "permission": "libraries:write",
+    "extraPermissions": [
+      "libraries:read",
+      "style:read",
+      "style:write",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "stable",
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "The site ID."
+        },
+        "libraries": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The installed version id from get_library_tag_styles."
+              },
+              "active": {
+                "type": "boolean",
+                "description": "Whether the library's tag styles apply to the site."
+              }
+            },
+            "required": [
+              "id",
+              "active"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Every library from get_library_tag_styles, highest priority first."
+        }
+      },
+      "required": [
+        "site_id",
+        "libraries"
+      ],
+      "additionalProperties": false,
+      "description": "Reorder the site's library tag styles and turn them on or off. Read get_library_tag_styles first and send back every library it lists, each exactly once, in the new order, highest priority first. 400 'List every installed library with tag styles, and only those' if one is missing or extra; 400 'Each library can be listed only once' on a duplicate. 409 library_task_in_progress while a library installs or uninstalls. Synchronous: returns the new order, as get_library_tag_styles does."
+    }
+  },
+  {
+    "id": "audit_tools.audit_accessibility",
+    "tool": "audit_tools",
+    "action": "audit_accessibility",
+    "area": "analyze",
+    "title": "Analytics",
+    "mode": "read",
+    "permission": "analyze:read",
+    "extraPermissions": [
+      "pages:read",
+      "element:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Webflow site ID from list_sites."
+        },
+        "page_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Page ID from list_pages. One page is checked per call."
+        },
+        "type": {
+          "description": "Optional accessibility checks. Omit for all checks.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "skippedHeadingLevel",
+              "duplicateId",
+              "missingAccessibleName",
+              "missingAltText"
+            ]
+          }
+        }
+      },
+      "required": [
+        "site_id",
+        "page_id"
+      ],
+      "additionalProperties": false,
+      "description": "Find accessibility issues in one saved page, including skipped heading levels, duplicate IDs, missing accessible link names, and missing image alt text. Results may be incomplete when truncated is true; this is not a complete accessibility assessment."
+    }
+  },
+  {
+    "id": "audit_tools.audit_asset_alt_text",
+    "tool": "audit_tools",
+    "action": "audit_asset_alt_text",
+    "area": "analyze",
+    "title": "Analytics",
+    "mode": "read",
+    "permission": "analyze:read",
+    "extraPermissions": [
+      "assets:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Webflow site ID from list_sites."
+        },
+        "locale_id": {
+          "description": "Optional secondary locale ID from the site's locales. Omit for the primary locale; an unset localized value falls back to the primary asset alt text.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Find image assets missing alt text across the site asset library, not just a single page. Assets marked decorative are excluded. Results may be incomplete when truncated is true."
+    }
+  },
+  {
+    "id": "audit_tools.audit_checkout",
+    "tool": "audit_tools",
+    "action": "audit_checkout",
+    "area": "analyze",
+    "title": "Analytics",
+    "mode": "read",
+    "permission": "analyze:read",
+    "extraPermissions": [
+      "pages:read",
+      "element:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Webflow site ID from list_sites."
+        },
+        "page_id": {
+          "description": "Optional page ID from list_pages. Omit to check both checkout page types across the site.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Find missing billing country selectors on saved Checkout and PayPal Checkout pages for a Webflow Ecommerce site. Sites without checkout pages return no findings. Does not run a live checkout."
+    }
+  },
+  {
+    "id": "audit_tools.audit_invalid_styles",
+    "tool": "audit_tools",
+    "action": "audit_invalid_styles",
+    "area": "analyze",
+    "title": "Analytics",
+    "mode": "read",
+    "permission": "analyze:read",
+    "extraPermissions": [
+      "pages:read",
+      "style:read",
+      "element:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Webflow site ID from list_sites."
+        },
+        "page_id": {
+          "description": "Optional page ID from list_pages. Omit to check element styles on all eligible pages.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Find invalid saved CSS declarations that can block publishing. Findings are grouped by style block, breakpoint, and pseudo state. Site-wide styles are always checked; page_id limits element styles to one page."
+    }
+  },
+  {
+    "id": "audit_tools.audit_page_settings",
+    "tool": "audit_tools",
+    "action": "audit_page_settings",
+    "area": "analyze",
+    "title": "Analytics",
+    "mode": "read",
+    "permission": "analyze:read",
+    "extraPermissions": [
+      "pages:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Webflow site ID from list_sites."
+        },
+        "audit": {
+          "description": "Optional checks: meta-title, meta-description, and schema-markup. Omit for all checks.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "meta-title",
+              "meta-description",
+              "schema-markup"
+            ]
+          }
+        },
+        "page_id": {
+          "description": "Optional page ID from list_pages. Must identify an eligible page of the site.",
+          "type": "string",
+          "minLength": 1
+        },
+        "locale_id": {
+          "description": "Optional secondary locale ID from the site's locales. Omit for the primary locale; secondary settings fall back to base settings per field.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Find missing meta titles, meta descriptions, and schema markup in saved page settings. Results include affected pages and remediation; the audit does not inspect the published site."
+    }
+  },
+  {
+    "id": "data_site_backups_tool.list_site_backups",
+    "tool": "data_site_backups_tool",
+    "action": "list_site_backups",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "read",
+    "permission": "backups:read",
+    "extraPermissions": [],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "limit": {
+          "description": "Max backups (1\u2013100, default 25).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of backups to skip.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "List the site's backups, newest first (paginated). Returns { backups, pagination: { total, limit, offset } }. Each backup has id, description, size, totalPages, and createdOn. Default limit 25, max 100."
+    }
+  },
+  {
+    "id": "data_site_backups_tool.get_site_backup",
+    "tool": "data_site_backups_tool",
+    "action": "get_site_backup",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "read",
+    "permission": "backups:read",
+    "extraPermissions": [],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "backup_id": {
+          "type": "string",
+          "description": "Backup id from list_site_backups or a finished get_site_backup_task."
+        }
+      },
+      "required": [
+        "site_id",
+        "backup_id"
+      ],
+      "additionalProperties": false,
+      "description": "Get one backup's details: id, description, size, totalPages, createdOn, and stats { nodes, styles, symbols, cmsItems, cmsFiles }."
+    }
+  },
+  {
+    "id": "data_site_backups_tool.get_site_backup_task",
+    "tool": "data_site_backups_tool",
+    "action": "get_site_backup_task",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "read",
+    "permission": "backups:read",
+    "extraPermissions": [],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "task_id": {
+          "type": "string",
+          "description": "taskId returned by create_site_backup."
+        }
+      },
+      "required": [
+        "site_id",
+        "task_id"
+      ],
+      "additionalProperties": false,
+      "description": "Get the status of a backup started by create_site_backup. status is queued, started, finished, or failed. A finished task includes backup { id, size, totalPages }; a failed task includes error { code, message }."
+    }
+  },
+  {
+    "id": "data_site_restore_tool.get_site_restore_task",
+    "tool": "data_site_restore_tool",
+    "action": "get_site_restore_task",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "read",
+    "permission": "backups:read",
+    "extraPermissions": [],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "task_id": {
+          "type": "string",
+          "description": "taskId returned by restore_site_backup."
+        }
+      },
+      "required": [
+        "site_id",
+        "task_id"
+      ],
+      "additionalProperties": false,
+      "description": "Get the status of a restore started by restore_site_backup. status is queued, started, finished, or failed. Once it has been taken, the task includes preRestoreBackupId, the backup of the site from before the restore; restore it to undo. A failed task includes error { code, message }."
+    }
+  },
+  {
+    "id": "data_site_backups_tool.create_site_backup",
+    "tool": "data_site_backups_tool",
+    "action": "create_site_backup",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "write",
+    "permission": "backups:write",
+    "extraPermissions": [
+      "backups:read",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "description": {
+          "description": "Name shown for the backup in the site's backups list (1\u2013256 characters). Defaults to \"MCP backup\".",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "site_id"
+      ],
+      "additionalProperties": false,
+      "description": "Start a backup of the site. Returns { taskId, status, createdOn, alreadyInProgress }; poll taskId with get_site_backup_task. If a backup is already running, returns that backup's task with alreadyInProgress true, and the existing backup keeps its own description. Error code backup_in_progress means a backup without a task is running: retry later. backup_disabled means backups are temporarily turned off."
+    }
+  },
+  {
+    "id": "data_site_restore_tool.restore_site_backup",
+    "tool": "data_site_restore_tool",
+    "action": "restore_site_backup",
+    "area": "backups",
+    "title": "Site backups",
+    "mode": "restore",
+    "permission": "backups:restore",
+    "extraPermissions": [
+      "backups:read",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Unique identifier for the site."
+        },
+        "backup_id": {
+          "type": "string",
+          "description": "Id of the backup to restore, from data_site_backups_tool > list_site_backups."
+        }
+      },
+      "required": [
+        "site_id",
+        "backup_id"
+      ],
+      "additionalProperties": false,
+      "description": "Restore the site from one of its backups. This rewrites the whole site and locks it until the restore finishes. A pre-restore backup of the current site is taken automatically first. Confirm with the user before calling. Returns { taskId, status, createdOn }; poll taskId with get_site_restore_task. To undo, restore the preRestoreBackupId that get_site_restore_task returns. Error codes: restore_in_progress means another restore is running, so retry later; backup_corrupt means the backup can't be restored; restore_requires_user means the connection has no user, and restores need one."
+    }
+  },
+  {
+    "id": "data_releases_read_tool.get_site_branch_review",
+    "tool": "data_releases_read_tool",
+    "action": "get_site_branch_review",
+    "area": "release_reviews",
+    "title": "Release reviews",
+    "mode": "read",
+    "permission": "release_reviews:read",
+    "extraPermissions": [
+      "pages:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Webflow site ID. Use list_sites to discover site IDs."
+        },
+        "site_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From list_site_branches."
+        }
+      },
+      "required": [
+        "site_id",
+        "site_branch_id"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only. Get a Release's latest review: { review: { id, status, requesterId, reviewers: [{ userId, email, required, status }] } }, or { review: null } if it was never reviewed. An \"approved\" latest review lets users who may only merge approved Releases call merge_site_branch."
+    }
+  },
+  {
+    "id": "data_releases_read_tool.list_site_branch_review_events",
+    "tool": "data_releases_read_tool",
+    "action": "list_site_branch_review_events",
+    "area": "release_reviews",
+    "title": "Release reviews",
+    "mode": "read",
+    "permission": "release_reviews:read",
+    "extraPermissions": [
+      "pages:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Webflow site ID. Use list_sites to discover site IDs."
+        },
+        "site_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From list_site_branches."
+        },
+        "review_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From get_site_branch_review."
+        }
+      },
+      "required": [
+        "site_id",
+        "site_branch_id",
+        "review_id"
+      ],
+      "additionalProperties": false,
+      "description": "Read-only. List a Release review's history: who requested it, approved, requested changes, and any message. Returns { events }. review_id is from get_site_branch_review. 404 if the review is not on this Release."
+    }
+  },
+  {
+    "id": "data_releases_write_tool.request_site_branch_review",
+    "tool": "data_releases_write_tool",
+    "action": "request_site_branch_review",
+    "area": "release_reviews",
+    "title": "Release reviews",
+    "mode": "write",
+    "permission": "release_reviews:write",
+    "extraPermissions": [
+      "pages:read",
+      "release_reviews:read",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Webflow site ID. Use list_sites to discover site IDs."
+        },
+        "site_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From list_site_branches."
+        },
+        "reviewer_emails": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "description": "Required reviewers. Each must be able to approve on the site."
+        },
+        "optional_reviewer_emails": {
+          "description": "Optional reviewers. Their approval does not count toward merge.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "message": {
+          "description": "Note for the reviewers.",
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "site_id",
+        "site_branch_id",
+        "reviewer_emails"
+      ],
+      "additionalProperties": false,
+      "description": "Ask workspace members to review a Release. They get an email and approve or request changes in the Designer; agents cannot approve. Reviewers are named by email. Returns the review. 400 names emails that are not workspace members or cannot approve. 409: the Release already has an open review, or you listed yourself."
+    }
+  },
+  {
+    "id": "data_releases_write_tool.resend_site_branch_review",
+    "tool": "data_releases_write_tool",
+    "action": "resend_site_branch_review",
+    "area": "release_reviews",
+    "title": "Release reviews",
+    "mode": "write",
+    "permission": "release_reviews:write",
+    "extraPermissions": [
+      "pages:read",
+      "release_reviews:read",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Webflow site ID. Use list_sites to discover site IDs."
+        },
+        "site_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From list_site_branches."
+        },
+        "review_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From get_site_branch_review."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "description": "A reviewer's email from the review."
+        }
+      },
+      "required": [
+        "site_id",
+        "site_branch_id",
+        "review_id",
+        "email"
+      ],
+      "additionalProperties": false,
+      "description": "Email one reviewer of a Release review again. Only the requester can resend, once per reviewer every 5 minutes (429 otherwise). Returns the review. 404 if the email is not a reviewer."
+    }
+  },
+  {
+    "id": "data_releases_write_tool.cancel_site_branch_review",
+    "tool": "data_releases_write_tool",
+    "action": "cancel_site_branch_review",
+    "area": "release_reviews",
+    "title": "Release reviews",
+    "mode": "write",
+    "permission": "release_reviews:write",
+    "extraPermissions": [
+      "pages:read",
+      "release_reviews:read",
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "description": "Webflow site ID. Use list_sites to discover site IDs."
+        },
+        "site_branch_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From list_site_branches."
+        },
+        "review_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "From get_site_branch_review."
+        }
+      },
+      "required": [
+        "site_id",
+        "site_branch_id",
+        "review_id"
+      ],
+      "additionalProperties": false,
+      "description": "Cancel an open Release review, e.g. before requesting a new one. Only the requester or someone who can approve on the site can cancel. Returns the review. 409 if it already finished."
+    }
+  },
+  {
+    "id": "data_aeo_brand_presences_tool.move_prompts",
+    "tool": "data_aeo_brand_presences_tool",
+    "action": "move_prompts",
+    "area": "workspace_aeo",
+    "title": "Workspace AEO",
+    "mode": "write",
+    "permission": "workspace_aeo:move",
+    "extraPermissions": [
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$",
+          "description": "Workspace id from data_workspaces_tool > list_workspaces. Must be the 24-character hex id; a workspace slug is rejected."
+        },
+        "brand_presence_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$",
+          "description": "Brand presence id from data_aeo_brand_presences_read_tool > list_brand_presences. Must be a 24-character hex Mongo ObjectId."
+        },
+        "prompts": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{24}$",
+                "description": "Prompt id from data_aeo_brand_presences_read_tool > list_prompts. Must be a 24-character hex Mongo ObjectId."
+              },
+              "topicId": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{24}$",
+                "description": "Topic to move this prompt to. Topic id from data_aeo_brand_presences_read_tool > list_topics or create_topic, a 24-character hex Mongo ObjectId."
+              }
+            },
+            "required": [
+              "id",
+              "topicId"
+            ],
+            "additionalProperties": false,
+            "description": "One prompt to move."
+          },
+          "description": "The prompts to move, 1 to 100 items. Send each prompt id once. The results come back in the same order."
+        }
+      },
+      "required": [
+        "workspace_id",
+        "brand_presence_id",
+        "prompts"
+      ],
+      "additionalProperties": false,
+      "description": "Move up to 100 tracked prompts to other topics in the same brand presence. Only the topic changes: the prompt text and status stay the same. Each item is saved on its own, so some can fail while the rest move. Returns 200 with summary { updated, failed } and results in request order: each result has index and outcome; a moved item has outcome updated and carries prompt (id, topicId, promptText, status, createdOn, lastUpdated), and a failed item carries id and error { code, message }, for example resource_not_found for an unknown or archived prompt or topic, or validation_error for a prompt id sent twice. A retry can resend only the failed items. Limited to 10 requests per minute per workspace."
+    },
+    "scope": "workspace",
+    "channelTools": {
+      "beta": "data_aeo_brand_presences_write_tool"
+    }
+  },
+  {
+    "id": "data_aeo_brand_presences_tool.archive_topic",
+    "tool": "data_aeo_brand_presences_tool",
+    "action": "archive_topic",
+    "area": "workspace_aeo",
+    "title": "Workspace AEO",
+    "mode": "delete",
+    "permission": "workspace_aeo:archive",
+    "extraPermissions": [
+      "agent_instructions:read"
+    ],
+    "topSite": null,
+    "page": false,
+    "builder": false,
+    "direct": false,
+    "channels": [
+      "beta"
+    ],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "workspace_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$",
+          "description": "Workspace id from data_workspaces_tool > list_workspaces. Must be the 24-character hex id; a workspace slug is rejected."
+        },
+        "brand_presence_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$",
+          "description": "Brand presence id from data_aeo_brand_presences_read_tool > list_brand_presences. Must be a 24-character hex Mongo ObjectId."
+        },
+        "topic_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$",
+          "description": "Topic id from data_aeo_brand_presences_read_tool > list_topics. Must be a 24-character hex Mongo ObjectId."
+        }
+      },
+      "required": [
+        "workspace_id",
+        "brand_presence_id",
+        "topic_id"
+      ],
+      "additionalProperties": false,
+      "description": "Archive a topic and every prompt in it. The topic and its prompts stop running and no longer show in data_aeo_brand_presences_read_tool > list_topics, get_topic, list_prompts, or get_prompt. This tool cannot restore them, so confirm with the user first. To keep some prompts, move them to another topic with move_prompts before you archive. The topic name can be used again for a new topic. A topic id that is unknown, already archived, or in another brand presence returns 404. Returns an empty object on success. Limited to 30 writes per minute per workspace."
+    },
+    "scope": "workspace",
+    "channelTools": {
+      "beta": "data_aeo_brand_presences_write_tool"
     }
   }
 ]

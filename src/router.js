@@ -87,8 +87,9 @@ export async function openUpstream(provider) {
 }
 
 export class Router {
-  constructor(store, oauth, { open = openUpstream } = {}) {
+  constructor(store, oauth, { open = openUpstream, confirmAction } = {}) {
     this.store = store; this.oauth = oauth; this.open = open;
+    this.confirmAction = confirmAction;
     this.locks = new Map(); this.preparations = new Map();
     this.inventoryRetries = new Map();
     initializeInventory(store);
@@ -373,6 +374,10 @@ export class Router {
       if((name==='read_webflow' && op.mode!=='read') || (name==='write_webflow' && op.mode==='read'))throw new Error(`Wrong execution tool. Use ${op.mode==='read'?'read_webflow':'write_webflow'} for this operation.`);
     }
     const prepared=op?prepareArguments(op,args.params||{},p.siteId,args.pageId):null;
+    if (op && (prepared.value.locale_id !== undefined || prepared.value.locale_tag !== undefined)) {
+      if (op.id === 'data_element_tool.set_image_asset') requirePermissions(p, ['localization:write']);
+      if (op.tool === 'audit_tools') requirePermissions(p, ['localization:read']);
+    }
     if(op?.scope==='workspace'&&prepared.value.workspace_id!==workspacePolicy().workspaceId)throw new Error('Resource does not belong to this project');
     return this.serial(p.connectionId,async()=>{
       recheck();let client, finishActivity, stage='upstream_connect';
@@ -443,12 +448,26 @@ export class Router {
           this.store.save();
           return {preparationId,expiresInSeconds:600,upstream:guidance,guide:client.guide,instructions,skills,notice:'Read and follow all returned rules. Skills are an index, not loaded bodies. Before acting, select relevant skills (including references required by the rules), discover the data_agent_instructions_tool.read_instruction schema with get_project_operations, then fetch each selected path with read_webflow. Preparation does not verify that skills have been read. Webflow tool names and descriptions are upstream guidance; execute only permitted operation IDs through read_webflow/write_webflow using the router schema. This preparation is bound to the current project policy.'};
         }
-        if(op.mode!=='read') {
+        const requirePreparation = () => {
+          if (op.mode === 'read') return;
           const proof=this.preparations.get(args.preparationId);
           if(!proof||proof.projectId!==p.id||proof.policy!==initial||proof.expires<Date.now())throw new Error('Run prepare_project and read its instructions before writing');
-        }
+        };
+        requirePreparation();
         stage='resource_ownership';
-        const filterResponse=await checkOwnership(client,op,prepared.value,p.siteId,args.pageId);
+        const verified = {};
+        const filterResponse=await checkOwnership(client,op,prepared.value,p.siteId,args.pageId,verified);
+        if (op.id === 'data_site_restore_tool.restore_site_backup' || op.id === 'data_aeo_brand_presences_tool.archive_topic') {
+          recheck();
+          stage = 'owner_confirmation';
+          if (!this.confirmAction) throw new AgentError('confirmation_required', 'This action requires confirmation in the MCP Router desktop app. No change was made.');
+          const {backup_id, workspace_id, brand_presence_id, topic_id} = prepared.value;
+          const approved = await this.confirmAction({
+            action:op.action, project:p.name, siteId:p.siteId, backupId:backup_id, workspaceId:workspace_id,
+            brandId:brand_presence_id, topicId:topic_id, ...verified
+          });
+          if (approved !== true) throw new AgentError('confirmation_declined', 'The user did not confirm this action. No change was made. Do not retry automatically.');
+        }
         let verifyRecipients;
         if (op.id === 'data_libraries_tool.push_library_updates') {
           const recipients = prepared.value.site_ids;
@@ -465,6 +484,7 @@ export class Router {
           verifyRecipients();
         }
         recheck();
+        requirePreparation();
         this.store.audit('operation_started',{projectId:p.id,operationId:op.id,mode:op.mode});
         stage='operation_call';
         const response=await client.call(op.tool,prepared.args);

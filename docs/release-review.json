@@ -1,13 +1,13 @@
 {
-  "version": "0.12.1",
-  "reviewedAt": "2026-12-01T08:23:41.263Z",
-  "sourceDigest": "2cce53c4ad05601790992de4964a93535c4c31012df6198563509710d5eff4e2",
+  "version": "0.12.2",
+  "reviewedAt": "2026-12-14T08:39:05.175Z",
+  "sourceDigest": "9b17b1378fc7a51c53e7a141358ddc26af37c8a380bf879a523a3df12deb3f81",
   "channels": {
     "stable": {
       "status": "reviewed",
       "toolCount": 40,
-      "snapshotSha256": "866c54d075712d9482c7a23653e7c1684b03091e94b6a12c9223dece61b724b4",
-      "supportedOperations": 335,
+      "snapshotSha256": "81342702fa45d6a102fd623fece45a6f793d8d9bb8505d7d0fd12e67996dd6e3",
+      "supportedOperations": 338,
       "missing": [],
       "outdated": [],
       "deferred": [],
@@ -18,15 +18,36 @@
           "fields": [
             "schema"
           ],
-          "reason": "Reviewed narrow CMS fieldData export correction; custom field slugs remain accepted."
+          "reason": "Reviewed narrow CMS fieldData export correction allows custom field slugs."
+        },
+        {
+          "id": "data_libraries_tool.get_library_push_status",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
+        },
+        {
+          "id": "data_libraries_tool.push_library_updates",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
+        },
+        {
+          "id": "data_libraries_tool.update_library_settings",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
         }
       ]
     },
     "beta": {
       "status": "reviewed",
-      "toolCount": 49,
-      "snapshotSha256": "2994495b2ae103fd2064ea3c7a9ced610bd226122bfa5a80f5384b62c2e4fc51",
-      "supportedOperations": 373,
+      "toolCount": 52,
+      "snapshotSha256": "6cfdcbffc59bd7f184a3e7751b4f812ed27babb742f8c5099f1ea02ebfd16dc0",
+      "supportedOperations": 393,
       "missing": [],
       "outdated": [],
       "deferred": [],
@@ -37,7 +58,28 @@
           "fields": [
             "schema"
           ],
-          "reason": "Reviewed narrow CMS fieldData export correction; custom field slugs remain accepted."
+          "reason": "Reviewed narrow CMS fieldData export correction allows custom field slugs."
+        },
+        {
+          "id": "data_libraries_tool.get_library_push_status",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
+        },
+        {
+          "id": "data_libraries_tool.push_library_updates",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
+        },
+        {
+          "id": "data_libraries_tool.update_library_settings",
+          "fields": [
+            "schema"
+          ],
+          "reason": "Require the selected site and exclude profile_id because it overrides site_id."
         }
       ]
     }

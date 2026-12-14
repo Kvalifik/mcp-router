@@ -1,6 +1,81 @@
 """Build a pinned action catalog from a reviewed Webflow tools/list snapshot."""
 import json,sys,copy
 from pathlib import Path
+if sys.argv[1]=='--refresh-0122':
+ import hashlib
+ if len(sys.argv)!=4:raise ValueError('Supply full Stable and Beta snapshots')
+ catalog=json.loads(Path('src/catalog.json').read_text())
+ stable,beta=[{t['name']:t for t in json.load(open(f))} for f in sys.argv[2:4]]
+ shared=['data_libraries_tool','data_members_tool','data_element_tool','data_campaigns_tool']
+ extra=['audit_tools','data_publish_tool','data_site_backups_tool','data_site_restore_tool',
+        'data_releases_read_tool','data_releases_write_tool','data_aeo_brand_presences_write_tool']
+ # Pin the complete reviewed envelopes, including optional targets and descriptions.
+ for tools,names,expected in [
+  (stable,shared,'5bd695e4f2a958c24c4f05fdc3af4132ac15f0d03706cfe781233949226b6c55'),
+  (beta,shared+extra,'cf82f06817118544a490f4d5c4034015d4ea4f4ff61bf9beb66d2254079435b0')]:
+  if hashlib.sha256(json.dumps({name:tools[name] for name in names},sort_keys=True).encode()).hexdigest()!=expected:
+   raise ValueError('Review changed Webflow definitions before refreshing 0.12.2')
+ def action_schema(tools,name,action):
+  variants=tools[name]['inputSchema']['properties']['actions']['items']['anyOf']
+  return next(v['properties'][action] for v in variants if action in v['properties'])
+ publish={'data_sites_tool.publish_site','data_pages_tool.publish_branch',
+          'data_cms_tool.publish_collection_items','data_cms_tool.unpublish_collection_items'}
+ refresh={'data_campaigns_tool.get_page_variations','data_element_tool.set_image_asset',
+          'data_libraries_tool.share_library','data_members_tool.bulk_remove_workspace_members'}
+ for op in catalog:
+  if op['id'] in publish:
+   if action_schema(beta,'data_publish_tool',op['action'])!=op.get('channelSchemas',{}).get('beta',op['schema']):
+    raise ValueError('Review changed publishing arguments')
+   op['channelTools']={'beta':'data_publish_tool'}
+  if op['id'] in refresh:
+   schema=action_schema(stable,op['tool'],op['action'])
+   if schema!=action_schema(beta,op['tool'],op['action']):raise ValueError('Review channel differences')
+   if op['action']=='bulk_remove_workspace_members':
+    if schema!=op['schema']:raise ValueError('Review workspace targeting')
+    op['channels']=['stable','beta']
+   op['schema']=schema
+   op.pop('channelSchemas',None)
+ # Keep the existing site-only library settings/push definitions. The new
+ # profile_id would override the site supplied by the router.
+ additions=[]
+ def add(tool,action,area,title,mode,extras,channels=['beta'],workspace_action=None):
+  upstream='data_aeo_brand_presences_write_tool' if workspace_action else tool
+  schema=action_schema(beta,upstream,action)
+  target='workspace_id' if workspace_action else 'site_id'
+  if target not in schema['required']:raise ValueError('Review targeting')
+  if 'stable' in channels and schema!=action_schema(stable,tool,action):raise ValueError('Review channel differences')
+  op=dict(id=tool+'.'+action,tool=tool,action=action,area=area,title=title,mode=mode,
+    permission=area+':'+(workspace_action or mode),extraPermissions=extras,topSite=None,page=False,builder=False,direct=False,
+    channels=channels,schema=schema)
+  if workspace_action:op.update(scope='workspace',channelTools={'beta':upstream})
+  additions.append(op)
+ add('data_libraries_tool','get_library_tag_styles','libraries','Shared Libraries','read',['style:read'],['stable','beta'])
+ add('data_libraries_tool','update_library_tag_styles','libraries','Shared Libraries','write',
+     ['libraries:read','style:read','style:write','agent_instructions:read'],['stable','beta'])
+ for action,grants in {
+  'audit_accessibility':['pages:read','element:read'],
+  'audit_asset_alt_text':['assets:read'],
+  'audit_checkout':['pages:read','element:read'],
+  'audit_invalid_styles':['pages:read','style:read','element:read'],
+  'audit_page_settings':['pages:read']
+ }.items():add('audit_tools',action,'analyze','Analytics','read',grants)
+ for action in ['list_site_backups','get_site_backup','get_site_backup_task']:
+  add('data_site_backups_tool',action,'backups','Site backups','read',[])
+ add('data_site_restore_tool','get_site_restore_task','backups','Site backups','read',[])
+ add('data_site_backups_tool','create_site_backup','backups','Site backups','write',['backups:read','agent_instructions:read'])
+ add('data_site_restore_tool','restore_site_backup','backups','Site backups','restore',['backups:read','agent_instructions:read'])
+ for action in ['get_site_branch_review','list_site_branch_review_events']:
+  add('data_releases_read_tool',action,'release_reviews','Release reviews','read',['pages:read'])
+ for action in ['request_site_branch_review','resend_site_branch_review','cancel_site_branch_review']:
+  add('data_releases_write_tool',action,'release_reviews','Release reviews','write',
+      ['pages:read','release_reviews:read','agent_instructions:read'])
+ for action,mode,grant in [('move_prompts','write','move'),('archive_topic','delete','archive')]:
+  add('data_aeo_brand_presences_tool',action,'workspace_aeo','Workspace AEO',mode,
+      ['agent_instructions:read'],workspace_action=grant)
+ ids={op['id'] for op in additions}
+ catalog=[op for op in catalog if op['id'] not in ids]+additions
+ Path('src/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')
+ sys.exit(0)
 if sys.argv[1]=='--refresh-0121':
  # Reviewed Beta tool split. Retain the public operation IDs and permission checks.
  catalog=json.loads(Path('src/catalog.json').read_text())

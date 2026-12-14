@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PERMISSIONS, validatePermissions } from './permissions.js';
-export const fullPermissions = () => Object.fromEntries(PERMISSIONS.map(key => [key, true]));
+import { requiresOptIn } from './permission-options.js';
+export const fullPermissions = () => Object.fromEntries(PERMISSIONS.map(key => [key, !requiresOptIn(key)]));
 
 // Discovery changes local inventory only. Existing grants and enabled states are retained.
 export function syncProjects(store, connectionId) {
@@ -22,6 +23,7 @@ export function syncProjects(store, connectionId) {
       }
     } else {
       const id = randomUUID(), grants = structuredClone(store.data.settings.defaultPermissions);
+      for (const key of Object.keys(grants)) if (requiresOptIn(key)) grants[key] = false;
       store.data.projects[id] = { id, name:site.name, nameOverride:null, sourceName:site.name, shortName:site.shortName || '',
         connectionId, siteId:site.id, enabled:false, available:true, read:!!grants['site:read'], permissions:grants, usesDefaultPermissions:true };
     }
@@ -53,6 +55,9 @@ export function initializeInventory(store) {
 }
 export function setDefaults(store, value) {
   const grants = validatePermissions(value);
+  if (Object.keys(grants).some(key => requiresOptIn(key) && grants[key])) {
+    throw new Error('Enable backups and Release reviews individually in project permissions.');
+  }
   store.data.settings.defaultPermissions = grants;
   for (const p of Object.values(store.data.projects)) {
     if (!p.enabled && !p.deletedAt && p.usesDefaultPermissions) { p.permissions = { ...grants }; p.read = !!grants['site:read']; }

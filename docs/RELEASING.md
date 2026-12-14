@@ -719,3 +719,46 @@ Dependency PR #77 updates Lucide and the Vite/Rolldown build chain, including
 platform binaries. It stays separate for UI and packaging validation. PR #78
 upgrades the Electron major version, including Chromium and Node.js changes.
 It stays separate for signed runtime and updater validation.
+
+## 0.12.2 compatibility and dependency review
+
+The December 14 review covered complete, separately authorized Stable and Beta
+inventories, general and relevant category guidance, tool descriptions and
+envelopes. Refresh the reviewed definitions with
+`python3 scripts/build-catalog.py --refresh-0122 STABLE.json BETA.json`.
+The source-bound report records both snapshot hashes.
+
+- Stable has 40 tools and 338 supported operations. Workspace member removal
+  now supports batches under the existing workspace Delete grant. The router
+  verifies membership and invitations on the selected workspace.
+- Beta has 52 tools and 393 supported operations. Four site, branch and CMS
+  publishing operations keep their IDs and grants and now route through
+  `data_publish_tool`. The five saved-site audits use Analytics and the
+  corresponding asset, page, element, style and localization reads.
+- Both channels support secondary-locale images with localization and element
+  write checks, and tag style priority under library and style grants. Changes
+  to campaign variation and library sharing guidance were reviewed. Library
+  settings, push and push status remain site-bound. Their optional upstream
+  `profile_id` override is excluded by design. The checker verifies the exact
+  definition and narrower schema alongside the existing CMS fieldData correction.
+- Five new project switches cover backup reads, creation, whole-site restore,
+  reviewer details and review changes including emails. Two workspace switches
+  cover moving prompts and archiving a topic and all its prompts. These Beta
+  permissions require individual opt-in. Desktop confirmation is required for
+  each Managed restore or archive. Synthetic fixtures cover ownership, recipient
+  checks, cancellation and revocation without changing customer data.
+- Owner site inventory, Webflow Home, guide and discovery utilities remain
+  excluded from arbitrary execution. Neither channel has missing, outdated,
+  deferred or unverified operations in the reviewed snapshots.
+
+The release incorporates the lockfile changes from #80 (cross-spawn 7.1.2,
+Windows security fix) and #82 (minimatch 11.0.10, build dependency security
+fix) with regenerated notices. Registry sources, licenses, installation scripts,
+platform requirements and transitive dependencies were reviewed. Both npm audit
+checks were clear after the update. The normal PR matrix exercises the SDK,
+desktop packaging and credential-free smoke checks.
+
+Keep #78 separate because Electron 45 changes Chromium and Node.js and needs
+signed runtime and updater testing after its macOS check is resolved. Defer
+the seven UI and build updates in #84 for a separate review of Radix dialogs,
+icons, Tailwind class handling and Vite/Rolldown packaging on all platforms.
