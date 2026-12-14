@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.2 — More reliable startup and new Webflow controls
+
+MCP Router can recover automatically when an old lock file would otherwise prevent it from opening.
+
+### What’s new
+
+- **More reliable startup.** After a crash or restart, you can reopen the app without renaming files. If startup still fails, the message explains what to check.
+- **Webflow compatibility.** Site, branch and CMS publishing work with Webflow’s updated Beta tools. Both channels support localized images and library style ordering. Beta adds checks for accessibility, missing alt text, page settings, checkout fields and invalid styles.
+- **Optional Beta permissions.** In Managed mode, enable backups, site restores and Release reviews per project. Review requests and reminders send email. Workspace permissions separately control moving prompts and archiving topics. All seven switches start off. The desktop app asks before replacing an entire site or archiving a topic and all its prompts.
+- **Workspace membership.** Stable now supports removing multiple members and canceling invitations at once for workspaces where you already allow member removal.
+- **Security updates.** This release includes two dependency fixes, including one for Windows.
+
 ## 0.12.1 — Restore Beta project access
 
 MCP Router can verify your existing Webflow Beta connection again.

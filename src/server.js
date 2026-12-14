@@ -3,6 +3,9 @@ import http from 'node:http';
 import access from './access-status.cjs';
 import paths from './paths.cjs';
 import privateDirectories from './private-directory.cjs';
+import daemonLock from './daemon-lock.cjs';
+import startup from './startup-errors.cjs';
+import { once } from 'node:events';
 import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +30,7 @@ async function body(req) {
 }
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(s => s.trim().split('=')));
 
-export function createDashboard(router, oauth, origin, { managementToken = nonce(), loginTicket = nonce(), now = Date.now } = {}) {
+export function createDashboard(router, oauth, origin, { managementToken = nonce(), loginTicket = nonce(), now = Date.now, server = http.createServer() } = {}) {
   let loginAvailable = true;
   const loginExpires = now() + 600000;
   const csrf = nonce();
@@ -50,7 +53,7 @@ export function createDashboard(router, oauth, origin, { managementToken = nonce
     results.set(ticket, { success, expires:Date.now()+600000 });
     res.writeHead(303, {Location:`/oauth/result/${ticket}`});res.end();
   }
-  return http.createServer(async (req, res) => {
+  return server.on('request', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -182,8 +185,8 @@ export function createDashboard(router, oauth, origin, { managementToken = nonce
   });
 }
 
-export function createIPC(router, token = null) {
-  return http.createServer(async (req, res) => {
+export function createIPC(router, token = null, server = http.createServer()) {
+  return server.on('request', async (req, res) => {
     try {
       if (token && req.headers.authorization !== `Bearer ${token}`) return json(res, {error:'Access denied'}, 403);
       if (req.method !== 'POST' || req.url !== '/call') return json(res, { error: 'Not found' }, 404);
@@ -193,42 +196,61 @@ export function createIPC(router, token = null) {
   });
 }
 
-export async function main() {
-  await privateDirectories.privateDirectoryAsync(DATA_DIR);
-  const lockFile = path.join(DATA_DIR, 'daemon.lock');
-  if (fs.existsSync(lockFile)) {
-    const oldPid = Number(fs.readFileSync(lockFile, 'utf8'));
-    try { process.kill(oldPid, 0); throw new Error('Router already running'); }
-    catch (e) { if (e.code !== 'ESRCH') throw e; fs.unlinkSync(lockFile); }
-  }
-  fs.writeFileSync(lockFile, String(process.pid), { flag: 'wx', mode: 0o600 });
-  const port = Number(process.env.ROUTER_PORT || 43127);
-  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port');
+export async function main({dir = DATA_DIR, port = Number(process.env.ROUTER_PORT || 43127), confirmAction} = {}) {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new startup.StartupError('port');
   const origin = `http://127.0.0.1:${port}`;
-  const store = await Store.open(DATA_DIR), oauth = new OAuthManager(store, origin), router = new Router(store, oauth);
-  const managementToken = nonce(), loginTicket = nonce();
-  const ipcToken = process.platform === 'win32' ? nonce() : null;
-  if (ipcToken) fs.writeFileSync(path.join(DATA_DIR, 'ipc-token'), ipcToken, {mode:0o600});
-  const dashboard = createDashboard(router, oauth, origin, {managementToken, loginTicket}), ipc = createIPC(router, ipcToken);
-  // Keep Unix socket path below the macOS limit, under the private state directory.
-  const socket = paths.ipcEndpoint(path.join(DATA_DIR, 'router.sock'));
+  const socket = paths.ipcEndpoint(path.join(dir, 'router.sock'));
   const windows = process.platform === 'win32';
-  if (!windows && Buffer.byteLength(socket) > 103) throw new Error('Project path too long for Unix socket');
-  if (!windows && fs.existsSync(socket)) fs.unlinkSync(socket);
-  const cleanup = () => { try { fs.unlinkSync(lockFile); } catch {} };
-  process.on('exit', cleanup);
-  await new Promise((resolve, reject) => { dashboard.once('error', reject); dashboard.listen(port, '127.0.0.1', resolve); });
-  await new Promise((resolve, reject) => { ipc.once('error', reject); ipc.listen(socket, resolve); });
-  if (!windows) fs.chmodSync(socket, 0o600);
-  router.startProjectResync();
-  dashboard.once('close', () => router.stopProjectResync());
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { dashboard.close(); ipc.close(); process.exit(0); });
-  const loginFile = path.join(DATA_DIR, 'dashboard-login.txt');
-  fs.writeFileSync(loginFile, `${origin}/dashboard/login/${loginTicket}\n`, {mode:0o600});
-  fs.chmodSync(loginFile, 0o600);
-  console.log(`MCP Router: ${origin}. Private browser login: ${loginFile}`);
-  return { dashboard, ipc, router, managementToken };
+  if (!windows && Buffer.byteLength(socket) > 103) throw new startup.StartupError('socketPath');
+
+  // Claim both endpoints before opening the vault or replacing login credentials.
+  const pending = (_req, res) => res.writeHead(503, {Connection:'close'}).end();
+  const ipc = http.createServer(pending), dashboard = http.createServer(pending);
+  let stage = 'directory', release;
+  try {
+    await privateDirectories.privateDirectoryAsync(dir);
+    stage = 'lock';
+    release = await daemonLock.acquireDaemonLock(dir, socket, ipc);
+    stage = 'dashboard';
+    dashboard.listen(port, '127.0.0.1');
+    await once(dashboard, 'listening');
+
+    stage = 'vault';
+    const store = await Store.open(dir), oauth = new OAuthManager(store, origin), router = new Router(store, oauth, {confirmAction});
+    const managementToken = nonce(), loginTicket = nonce(), ipcToken = windows ? nonce() : null;
+    stage = 'directory';
+    if (ipcToken) fs.writeFileSync(path.join(dir, 'ipc-token'), ipcToken, {mode:0o600});
+    const loginFile = path.join(dir, 'dashboard-login.txt');
+    fs.writeFileSync(loginFile, `${origin}/dashboard/login/${loginTicket}\n`, {mode:0o600});
+    fs.chmodSync(loginFile, 0o600);
+
+    stage = 'server';
+    createDashboard(router, oauth, origin, {managementToken, loginTicket, server:dashboard.off('request', pending)});
+    createIPC(router, ipcToken, ipc.off('request', pending));
+    router.startProjectResync();
+    dashboard.once('close', () => router.stopProjectResync());
+    const quit = () => { dashboard.close(); ipc.close(); process.exit(0); };
+    const signals = ['SIGINT', 'SIGTERM'];
+    for (const signal of signals) process.on(signal, quit);
+    let remaining = 2;
+    const closed = () => {
+      if (--remaining) return;
+      for (const signal of signals) process.off(signal, quit);
+      release();
+    };
+    dashboard.once('close', closed);
+    ipc.once('close', closed);
+    console.log(`MCP Router: ${origin}. Private browser login: ${loginFile}`);
+    return { dashboard, ipc, router, managementToken };
+  } catch (error) {
+    for (const server of [dashboard, ipc]) {
+      if (server.listening) { server.close(); server.closeAllConnections(); }
+    }
+    release?.();
+    throw startup.startupError(error, stage, port);
+  }
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(() => {
-  console.error('Router failed to start. Check whether it is already running, the port is available, and the project path is short enough.'); process.exit(1);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => {
+  console.error('MCP Router could not start.', startup.startupError(error, 'server').message);
+  process.exit(1);
 });

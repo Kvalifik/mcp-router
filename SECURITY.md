@@ -234,9 +234,11 @@ Targets are site-pinned; explicit current and previous domain lists are checked
 against that site's WAF inventory. Previews do not mutate traffic; apply actions
 retain upstream state hashes, preview tokens and high-risk confirmation contracts.
 
-Beta AEO brand operations require separately saved `workspace_aeo:read` or
-`workspace_aeo:write` grants, never project presets. The router verifies the site's
-workspace and the brand's workspace, then uses brand-scoped topic/prompt lookups.
+Beta AEO brand operations require separate `workspace_aeo:read`, `workspace_aeo:write`,
+`workspace_aeo:move` and `workspace_aeo:archive` grants for the respective actions.
+All start disabled. The router verifies the site's workspace and the brand's
+workspace, then uses brand-scoped topic and prompt lookups. A move requires each
+prompt and destination topic in that brand's active inventories.
 Bulk member removal uses the existing workspace Delete grant and validates every
 member and invitation. Both workspace families can affect disabled sibling sites.
 
@@ -257,3 +259,25 @@ Pages Publish because it promotes all resource types into main. Performance
 diagnostics require Custom code Read as well as Analytics Read for source details.
 
 Shared Libraries use two explicit Managed project grants. Read includes the workspace’s available library catalog and installation metadata. Management includes publication, removal and workspace auto-install on future sites. Multi-site pushes require named destination projects with management granted on the same connection and channel in the live source workspace. Webflow enforces its OAuth scopes, roles and plan restrictions independently.
+
+Managed library settings and pushes exclude `profile_id` because it overrides
+the selected site. Tag style changes require both library and style read/write
+permissions and a complete, unique list of the site's relevant installations.
+Locale-specific writes verify the secondary locale on the selected site.
+
+### Managed backups, Release reviews and confirmation
+
+Site backups and Release reviews use project-specific Beta grants. Defaults
+and presets leave them off. Viewing backups includes site-scoped task status.
+Creation and full-site restore each require a distinct grant and backup read
+access. Backup IDs must occur in that site's paginated inventory. Reviewer
+email and history access requires Pages Read and a separate review grant.
+Requesting, resending and canceling reviews also require review write access.
+The router checks Release membership, the latest review ID and any reminder
+address. Webflow determines who can receive a new review request.
+
+For each Managed site restore and topic archive, the desktop process asks
+for confirmation after checking the target. Cancel is the default. No approval
+is stored or accepted from an agent. The router checks preparation and policy
+again before dispatch. Without desktop confirmation these operations fail closed.
+Direct Webflow mode bypasses Managed controls, including these confirmations.

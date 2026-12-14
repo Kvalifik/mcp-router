@@ -136,6 +136,22 @@ function AboutPanel({checkForUpdates}) {
   </div>;
 }
 const MODES = ['read', 'write', 'delete', 'publish'];
+const specialPermissions = {
+  libraries: {
+    labels: {read:'Read Library data', write:'Share, install and manage Libraries'},
+    hint: 'Read includes the workspace library catalog. Manage includes sharing, removing libraries, pushing updates to enabled sites, and auto-install on future workspace sites.'
+  },
+  backups: {
+    beta:true,
+    labels: {read:'View backups and task status', write:'Create backups', restore:'Restore the entire site'},
+    hint: 'Creating and restoring require backup access and Instructions read access. Each restore asks for confirmation, then replaces and locks the site until Webflow finishes.'
+  },
+  release_reviews: {
+    beta:true,
+    labels: {read:'Read reviewer emails and history', write:'Request, resend or cancel reviews'},
+    hint: 'Reviews require Pages read access. Changes also require review and Instructions read access. Requests and reminders send email.'
+  }
+};
 function IconButton({ label, icon: Icon, onClick, disabled }) {
   return <Button variant="ghost" size="icon" title={label} aria-label={label} onClick={onClick} disabled={disabled}><Icon className="size-4" /></Button>;
 }
@@ -165,7 +181,7 @@ function AccessIssueBadge({ issues, name, onClick }) {
 function AccessBadge({ project, connection, permissionKeys, onClick }) {
   const access = accessLabel(permissionKeys, project.permissions || {});
   const label = connection.accessMode === 'direct' ? (!connection.enabled ? 'Connection off' : 'Direct Webflow') : project.available === false ? 'Unavailable' : !connection.enabled ? 'Connection off' : !project.enabled ? 'Disabled' : access;
-  const Icon = {'Direct Webflow':Unplug,'Full access':CheckCheck,'No publishing':CloudOff,'Read & write':Pencil,'Read-only':Eye,'No permissions':Ban,'Custom access':ShieldEllipsis,'Unavailable':TriangleAlert,'Connection off':Ban,'Disabled':Ban}[label];
+  const Icon = {'Direct Webflow':Unplug,'Full access':CheckCheck,'Standard access':CheckCheck,'No publishing':CloudOff,'Read & write':Pencil,'Read-only':Eye,'No permissions':Ban,'Custom access':ShieldEllipsis,'Unavailable':TriangleAlert,'Connection off':Ban,'Disabled':Ban}[label];
   return <Tooltip><TooltipTrigger asChild>
     <Badge asChild variant="secondary" className="project-access-badge hover:bg-accent hover:text-accent-foreground"><button type="button" onClick={onClick} aria-label={`${label} — settings for ${project.name}`}><AnimatedSwap icon value={Icon} className="size-3"><Icon className="size-3" /></AnimatedSwap></button></Badge>
   </TooltipTrigger><TooltipContent side="top" collisionPadding={{ top: 72, right: 12, bottom: 12, left: 12 }}><AnimatedText>{label}</AnimatedText></TooltipContent></Tooltip>;
@@ -247,8 +263,11 @@ function PermissionForm({ model, data, busy, perform, close, connect, refresh })
   const [grants, setGrants] = useState(defaults ? data.settings.defaultPermissions : item.permissions || {});
   const [query, setQuery] = useState('');
   const keys = data.permissionGroups.flatMap(g => g.modes.map(m => `${g.area}:${m}`));
-  const libraryLabels = {read:'Read Library data', write:'Share, install and manage Libraries'};
-  const groups = data.permissionGroups.filter(g => [g.title, ...(g.area === 'libraries' ? Object.values(libraryLabels) : [])].join(' ').toLowerCase().includes(query.toLowerCase()));
+  const groups = data.permissionGroups.filter(g => {
+    const options = specialPermissions[g.area];
+    if (defaults && options?.beta) return false;
+    return [g.title, options?.beta ? 'Beta' : '', ...Object.values(options?.labels || {})].join(' ').toLowerCase().includes(query.toLowerCase());
+  });
   const preset = type => setGrants(presetGrants(keys, type));
   async function submit(e) {
     e.preventDefault();
@@ -271,12 +290,14 @@ function PermissionForm({ model, data, busy, perform, close, connect, refresh })
     <AnimatedReveal show={!defaults&&requestedChannel!==null}><div role="status" className="rounded-md border bg-background p-3 space-y-2"><p className="text-sm font-medium"><AnimatedText>{authorizing?'Waiting for authorization…':`Authorize ${requestedEndpoint==='beta'?'β Beta':'Stable'} for ${item.name}`}</AnimatedText></p><p className="text-xs text-muted-foreground"><AnimatedText>{authorizing?'Complete the Webflow prompt in your browser, then return here. Your edits are kept.':'Select this project in Webflow’s authorization screen. Include any other projects that should keep access through this connection. Your current version stays unchanged until you save.'}</AnimatedText></p><div className="flex gap-2"><Button type="button" size="sm" disabled={busy||!connection} onClick={authorizeRequested}><AnimatedText>{authorizing?'Open authorization again':`Authorize ${requestedEndpoint==='beta'?'β Beta':'Stable'}`}</AnimatedText></Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={()=>{setRequestedChannel(null);setAuthorizing(false);}}>Cancel</Button></div></div></AnimatedReveal>
 
     <div className="flex min-h-0 flex-col gap-3">
-        <div className="flex shrink-0 items-center gap-2"><Input search className="min-w-0 flex-1" aria-label="Search permissions" placeholder="Search permissions…" value={query} onClear={()=>setQuery('')} onChange={e=>setQuery(e.target.value)} /><ActionMenu trigger={<Button type="button" variant="outline" disabled={busy}>Presets<ChevronDown className="size-4" /></Button>} items={[['all','All permissions','CheckCheck'],['no-publishing','No publishing','CloudOff'],['read-write','Read & write','Pencil'],['read','Read only','Eye'],['none','No permissions','Ban']].map(([key,label,icon])=>({id:key,label,icon,onSelect:()=>preset(key)}))} /></div>
+        <div className="flex shrink-0 items-center gap-2"><Input search className="min-w-0 flex-1" aria-label="Search permissions" placeholder="Search permissions…" value={query} onClear={()=>setQuery('')} onChange={e=>setQuery(e.target.value)} /><ActionMenu trigger={<Button type="button" variant="outline" disabled={busy}>Presets<ChevronDown className="size-4" /></Button>} items={[['all','All standard permissions','CheckCheck'],['no-publishing','No publishing','CloudOff'],['read-write','Read & write','Pencil'],['read','Read only','Eye'],['none','No permissions','Ban']].map(([key,label,icon])=>({id:key,label,icon,onSelect:()=>preset(key)}))} /></div>
         <div className="permission-frame"><Table containerClassName="permission-container" className="permission-table text-xs" aria-label="Permission areas"><TableHeader><TableRow><TableHead className="p-3 text-left">Area</TableHead>{MODES.map(m=><TableHead key={m} className="p-2 text-center capitalize">{m}</TableHead>)}</TableRow></TableHeader><TableBody className="permission-scroll">
-          {groups.map(g=>g.area==='libraries' ? <TableRow key={g.area}><TableCell colSpan={5} className="p-3 whitespace-normal">
-            <fieldset className="w-full min-w-0 space-y-2"><legend className="font-medium">{g.title}</legend>
-              {Object.entries(libraryLabels).map(([mode,label])=><label key={mode} className="flex items-center justify-between gap-3">{label}<Switch aria-label={label} checked={!!grants['libraries:'+mode]} disabled={busy} onCheckedChange={value=>setGrants({...grants,['libraries:'+mode]:value})} /></label>)}
-              <p className="text-muted-foreground">Read includes the workspace library catalog. Manage includes sharing, removing libraries, pushing updates to enabled sites, and auto-install on future workspace sites.</p>
+          {groups.map(g=>specialPermissions[g.area] ? <TableRow key={g.area}><TableCell colSpan={5} className="p-3 whitespace-normal">
+            <fieldset className="w-full min-w-0 space-y-2"><legend className="font-medium">{g.title}
+              {specialPermissions[g.area].beta && <Badge variant="outline" className="ml-2">β Beta · Opt in</Badge>}
+            </legend>
+              {Object.entries(specialPermissions[g.area].labels).map(([mode,label])=><label key={mode} className="flex items-center justify-between gap-3">{label}<Switch aria-label={label} checked={!!grants[g.area+':'+mode]} disabled={busy} onCheckedChange={value=>setGrants({...grants,[g.area+':'+mode]:value})} /></label>)}
+              <p className="text-muted-foreground">{specialPermissions[g.area].hint}</p>
             </fieldset></TableCell></TableRow> : <TableRow key={g.area}><TableHead className="p-3 text-left font-medium">{g.title}</TableHead>{MODES.map(m=><TableCell key={m} className="p-2 text-center">{g.modes.includes(m)?<Switch aria-label={`${g.title}: ${m}`} checked={!!grants[`${g.area}:${m}`]} disabled={busy} onCheckedChange={value=>setGrants({...grants,[`${g.area}:${m}`]:value})} />:<span className="text-muted-foreground">—</span>}</TableCell>)}</TableRow>)}
           {!groups.length&&<TableRow><TableCell colSpan={5} className="p-5 text-center text-muted-foreground">No matching permission areas.</TableCell></TableRow>}
         </TableBody></Table></div>
@@ -357,9 +378,12 @@ function ConnectionPermissionForm({connection,busy,perform,close}) {
             ['workspace_members:delete','Remove members and cancel invitations, individually or in bulk'],
             ['workspace_aeo:read','Read workspace AEO brands, topics and prompts',true],
             ['workspace_aeo:write','Create workspace AEO topics and tracked prompts',true],
+            ['workspace_aeo:move','Move tracked prompts between topics',true],
+            ['workspace_aeo:archive','Archive a topic and all its prompts',true],
           ].map(([key,label,requiresBeta]) => <ConnectionPermissionRow key={key} id={`workspace-${workspace.id}-${key}`} label={label} requiresBeta={requiresBeta}
             disabled={busy} checked={workspaceEdits[workspace.id]?.[key] ?? connection.workspacePermissions?.[workspace.id]?.[key] ?? false}
             onCheckedChange={value => setWorkspaceEdits(current => ({...current, [workspace.id]: {...current[workspace.id], [key]: value}}))} />)}
+          <p className="text-xs text-muted-foreground">Archiving asks for confirmation and stops all prompts in that topic. Webflow cannot undo it through MCP.</p>
         </div>)}
       </fieldset>
     </div>

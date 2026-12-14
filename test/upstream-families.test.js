@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../src/store.js';
 import { Router } from '../src/router.js';
+import confirmations from '../src/action-confirmation.cjs';
 import { CATALOG, PERMISSIONS, GROUPS, operation, prepareArguments } from '../src/permissions.js';
 const envelope=(action,result)=>({content:[{type:'text',text:JSON.stringify({action,result})}]});
 function fixture(t) {
@@ -41,6 +42,161 @@ function fixture(t) {
  const write=async(action,params={})=>{const {preparationId}=await router.call('prepare_project',{projectId:'project'});return router.call('write_webflow',{projectId:'project',operationId:action,params,preparationId});};
  return {router,store,c,calls,grant,workspace,read,write,setIntercept:fn=>intercept=fn};
 }
+
+function betaFixture(t) {
+ const f=fixture(t);
+ f.router.setDefaultChannel('beta');
+ f.c.beta={tokens:{access_token:'synthetic-beta'},sites:f.c.sites};
+ return f;
+}
+
+test('desktop confirmation defaults to Cancel, shows a single verified target and refuses expired approval',async t=>{
+ const {confirmAction}=confirmations;
+ const requests=[];
+ const dialog={showMessageBox:async options=>{requests.push(options);return {response:0};}};
+ const backup={action:'restore_site_backup',siteId:'example-site',project:'Example\nProject',backupId:'example-backup'};
+ const topic={action:'archive_topic',topicId:'topic-id',topicName:'Topic\nName',workspaceId:'workspace-id',brandId:'brand-id'};
+ for(const target of [backup,topic])assert.equal(await confirmAction(dialog,target),false);
+ for(const request of requests){
+   assert.equal(request.type,'warning');
+   assert.equal(request.buttons[0],'Cancel');assert.equal(request.defaultId,0);assert.equal(request.cancelId,0);
+   assert.ok(request.signal instanceof AbortSignal);
+ }
+ assert.match(requests[0].detail,/Example Project.*example-site.*example-backup/s);
+ assert.match(requests[1].detail,/Topic Name.*topic-id.*brand-id.*workspace-id/s);
+ dialog.showMessageBox=async()=>({response:1});
+ assert.equal(await confirmAction(dialog,backup),true);
+ assert.equal(await confirmAction(dialog,{action:'unrecognized'}),false);
+ t.mock.method(AbortSignal,'timeout',()=>AbortSignal.abort());
+ assert.equal(await confirmAction(dialog,topic),false);
+});
+
+test('backups are site-pinned and each restore needs a verified backup and fresh desktop approval', async t=>{
+ const f=fixture(t);
+ const read='data_site_backups_tool.get_site_backup', create='data_site_backups_tool.create_site_backup';
+ const restore='data_site_restore_tool.restore_site_backup', params={backup_id:'owned'};
+ const restores=()=>f.calls.filter(call=>call.action==='restore_site_backup');
+ f.grant(['backups:read','backups:write','backups:restore']);
+ await assert.rejects(f.read(read,params),/selected MCP channel/);
+ f.c.beta={tokens:{access_token:'synthetic'},sites:f.c.sites};
+ f.router.setDefaultChannel('beta');
+ f.setIntercept((tool,action,p)=>{
+   if(action==='list_site_backups'){
+     assert.equal(p.site_id,'site');
+     return envelope(action,{backups:[{id:p.offset===0?'newest':'owned',createdOn:'2026-01-02T10:00:00Z'}],pagination:{offset:p.offset,total:2,limit:1}});
+   }
+ });
+ f.grant(['pages:write','site:publish']);
+ await assert.rejects(f.read(read,params),/Missing project permissions/);
+ f.grant(['backups:read']);
+ await f.read(read,params);
+ await assert.rejects(f.write(create),/Missing project permissions/);
+ for(const [family,action] of [['backups','backup'],['restore','restore']]){
+   const task='data_site_'+family+'_tool.get_site_'+action+'_task';
+   await f.read(task,{task_id:'task'});
+   assert.equal(f.calls.at(-1).params.site_id,'site');
+   await assert.rejects(f.read(task,{task_id:'task',site_id:'other'}),/Cross-project/);
+   await assert.rejects(f.read(task,{task_id:''}));
+ }
+ f.grant(['backups:read','backups:write']);
+ await f.write(create,{description:'Before edit'});
+ await assert.rejects(f.write(restore,params),/Missing project permissions/);
+ f.grant(['backups:read','backups:restore']);
+ await assert.rejects(f.write(restore,params),e=>e.feedback.code==='confirmation_required');
+ let count=0;
+ f.router.confirmAction=async target=>{
+   assert.equal(target.backupId,'owned');assert.equal(target.siteId,'site');
+   assert.equal(target.backupCreatedOn,'2026-01-02T10:00:00Z');
+   return ++count===2;
+ };
+ await assert.rejects(f.write(restore,{backup_id:'foreign'}),/does not belong/);
+ await assert.rejects(f.write(restore,{...params,confirmed:true}),/schema/);
+ assert.equal(count,0);
+ await assert.rejects(f.write(restore,params),e=>e.feedback.code==='confirmation_declined');
+ assert.equal(restores().length,0);
+ await f.write(restore,params);
+ assert.deepEqual(restores()[0].params,{site_id:'site',backup_id:'owned'});
+ await assert.rejects(f.write(restore,params),e=>e.feedback.code==='confirmation_declined');
+ f.router.confirmAction=async()=>{f.router.preparations.clear();return true;};
+ await assert.rejects(f.write(restore,params),/prepare_project/);
+ f.router.confirmAction=async()=>{f.grant([]);return true;};
+ await assert.rejects(f.write(restore,params),/policy changed/);
+ assert.equal(restores().length,1);
+});
+
+test('Release reviews require independent grants, the right Release and an existing reviewer for email reminders', async t=>{
+ const f=betaFixture(t);
+ const review='data_releases_read_tool.get_site_branch_review', events='data_releases_read_tool.list_site_branch_review_events';
+ const write='data_releases_write_tool.', branch={site_branch_id:'owned'}, params={...branch,review_id:'current'}, email='approver@example.test';
+ f.setIntercept((tool,action)=>{
+   if(action==='list_site_branches')return envelope(action,{branches:[{id:'owned'}]});
+   if(action==='get_site_branch_review')return envelope(action,{review:{id:'current',reviewers:[{email}]}});
+ });
+ f.grant(['pages:read','pages:write','release_merge:publish']);
+ await assert.rejects(f.read(review,branch),/Missing project permissions/);
+ f.grant(['release_reviews:read']);
+ await assert.rejects(f.read(review,branch),/Missing project permissions/);
+ f.grant(['pages:read','release_reviews:read']);
+ await f.read(review,branch);
+ await f.read(events,params);
+ await assert.rejects(f.read(events,{...params,review_id:'foreign'}),/does not belong/);
+ await assert.rejects(f.write(write+'request_site_branch_review',{...branch,reviewer_emails:[email]}),/Missing project permissions/);
+ f.grant(['pages:read','release_reviews:read','release_reviews:write']);
+ const request={...branch,reviewer_emails:[email]};
+ await assert.rejects(f.write(write+'request_site_branch_review',{...request,site_branch_id:'foreign'}),/does not belong/);
+ await assert.rejects(f.write(write+'request_site_branch_review',{...request,optional_reviewer_emails:[email.toUpperCase()]}));
+ await f.write(write+'request_site_branch_review',request);
+ await assert.rejects(f.write(write+'resend_site_branch_review',{...params,email:'wrong@example.test'}),/does not belong/);
+ await f.write(write+'resend_site_branch_review',{...params,email});
+ await assert.rejects(f.write(write+'cancel_site_branch_review',{...params,review_id:'foreign'}),/does not belong/);
+ await f.write(write+'cancel_site_branch_review',params);
+ for(const action of ['request','resend','cancel'])assert.equal(f.calls.filter(c=>c.action===action+'_site_branch_review').length,1);
+});
+
+test('workspace AEO moves validate the whole batch and topic archival requires its own confirmation', async t=>{
+ const f=betaFixture(t);
+ const workspace='a'.repeat(24),brand='b'.repeat(24),topic='c'.repeat(24),foreign='d'.repeat(24);
+ const scope={workspace_id:workspace,brand_presence_id:brand}, archiveParams={...scope,topic_id:topic};
+ const prompts=Array.from({length:100},(_,i)=>({id:i.toString(16).padStart(24,'0'),topicId:topic}));
+ const move='data_aeo_brand_presences_tool.move_prompts', archive='data_aeo_brand_presences_tool.archive_topic';
+ f.c.sites[0].workspaceId=workspace;
+ f.grant([]);
+ const allow=key=>f.router.edit('connections',f.c.id,{workspacePermissions:{[workspace]:{['workspace_aeo:'+key]:true}}});
+ f.setIntercept((tool,action,p)=>{
+   if(action==='get_site')return envelope(action,{id:'site',workspaceId:workspace});
+   if(action==='get_brand_presence')return envelope(action,{id:brand,workspaceId:workspace});
+   if(action==='get_topic')return envelope(action,{id:topic,name:'Synthetic topic'});
+   if(action==='list_topics'||action==='list_prompts'){
+     assert.equal(tool,'data_aeo_brand_presences_read_tool');assert.deepEqual(p,scope);
+     return envelope(action,{topics:[{id:topic}],prompts});
+   }
+ });
+ allow('write');
+ await assert.rejects(f.write(move,{...scope,prompts}),/Connection permissions/);
+ await assert.rejects(f.write(archive,archiveParams),/Connection permissions/);
+ allow('move');
+ await f.write(move,{...scope,prompts});
+ assert.equal(f.calls.at(-1).tool,'data_aeo_brand_presences_write_tool');
+ for(const action of ['list_topics','list_prompts'])assert.equal(f.calls.filter(c=>c.action===action).length,1);
+ for(const bad of [{workspace_id:foreign},{brand_presence_id:foreign},{prompts:[prompts[0],prompts[0]]},
+   {prompts:[{id:foreign,topicId:topic}]},{prompts:[{id:prompts[0].id,topicId:foreign}]}]){
+   await assert.rejects(f.write(move,{...scope,prompts,...bad}));
+ }
+ assert.equal(f.calls.filter(c=>c.action==='move_prompts').length,1);
+ await assert.rejects(f.write(archive,archiveParams),/Connection permissions/);
+ allow('archive');
+ let confirmations=0;
+ f.router.confirmAction=async target=>{
+   assert.equal(target.topicName,'Synthetic topic');assert.equal(target.workspaceId,workspace);
+   assert.equal(target.brandId,brand);assert.equal(target.topicId,topic);return ++confirmations===2;
+ };
+ await assert.rejects(f.write(archive,{...archiveParams,topic_id:foreign}),/does not belong/);
+ assert.equal(confirmations,0);
+ await assert.rejects(f.write(archive,archiveParams),e=>e.feedback.code==='confirmation_declined');
+ await f.write(archive,archiveParams);
+ assert.equal(f.calls.filter(c=>c.action==='archive_topic').length,1);
+ assert.equal(f.calls.at(-1).tool,'data_aeo_brand_presences_write_tool');
+});
 
 test('all 60 reviewed actions are classified on both channels, and workspace grants stay out of project presets',()=>{
  const tools=['data_apps_tool','data_campaigns_tool','data_members_tool','data_optimize_tool'];
@@ -382,7 +538,7 @@ for (const channel of ['stable','beta']) test('Shared Libraries on '+channel+' k
  if(channel==='beta') f.c.beta={tokens:{access_token:'synthetic'},sites:f.c.sites};
  const library=action=>'data_libraries_tool.'+action;
  const ops=CATALOG.filter(op=>op.area==='libraries');
- assert.equal(ops.length,18);
+ assert.equal(ops.length,20);
  assert(ops.every(op=>op.channels.includes(channel)));
  await assert.rejects(f.read(library('list_libraries')));
  f.grant(['libraries:read']);
@@ -412,6 +568,79 @@ for (const channel of ['stable','beta']) test('Shared Libraries on '+channel+' k
  f.router.edit('projects','target',{channel:channel==='stable'?'beta':'stable'});
  await assert.rejects(push());
  assert.equal(f.calls.filter(call=>call.action==='push_library_updates').length,1);
+});
+
+for (const channel of ['stable','beta']) test('library style ordering and localized images stay site-bound on '+channel,async t=>{
+ const f=channel==='beta'?betaFixture(t):fixture(t);
+ const order='data_libraries_tool.update_library_tag_styles', libraries=[{id:'one',active:true},{id:'two',active:false}];
+ f.setIntercept((tool,action)=>{
+   if(action==='get_library_tag_styles')return envelope(action,{libraries});
+   if(action==='get_site')return envelope(action,{id:'site',locales:{secondary:[{id:'locale',tag:'da-DK'}]}});
+ });
+ for(const action of ['get_library_push_status','push_library_updates','update_library_settings']){
+   assert.throws(()=>prepareArguments(operation('data_libraries_tool.'+action,channel),{profile_id:'override'},'site'),/schema/);
+ }
+ f.grant(['libraries:read','libraries:write']);
+ await assert.rejects(f.read('data_libraries_tool.get_library_tag_styles'),/Missing project permissions/);
+ await assert.rejects(f.write(order,{libraries}),/Missing project permissions/);
+ f.grant(['libraries:read','libraries:write','style:read','style:write']);
+ await f.write(order,{libraries:[...libraries].reverse()});
+ assert.equal(f.calls.at(-1).params.site_id,'site');
+ for(const invalid of [[libraries[0]],[libraries[0],libraries[0]],[libraries[0],{id:'other',active:true}]]){
+   await assert.rejects(f.write(order,{libraries:invalid}),/does not belong/);
+ }
+ const base=['element:write','scripts:write'];
+ const image=async locale=>{
+   const {preparationId}=await f.router.call('prepare_project',{projectId:'project'});
+   return f.router.call('write_webflow',{projectId:'project',preparationId,operationId:'data_element_tool.set_image_asset',
+     pageId:'page',params:{id:{component:'component',element:'element'},image_asset_id:'asset',...locale}});
+ };
+ f.grant(base);
+ await image({});
+ await assert.rejects(image({locale_tag:'da-DK'}),/Localization/);
+ f.grant([...base,'localization:write']);
+ await image({locale_tag:'da-DK'});
+ await image({locale_id:'locale'});
+ await assert.rejects(image({locale_id:'foreign'}),/does not belong/);
+ await assert.rejects(image({locale_id:'locale',locale_tag:'da-DK'}));
+ assert.equal(f.calls.filter(c=>c.action==='set_image_asset').length,3);
+});
+
+test('Beta audits require the matching project reads, including page and locale checks', async t=>{
+ const f=fixture(t);
+ const audits=CATALOG.filter(o=>o.tool==='audit_tools');
+ assert.equal(audits.length,5);
+ f.grant(['analyze:read']);
+ for(const op of audits)await assert.rejects(f.read(op.id),/selected MCP channel/);
+ f.c.beta={tokens:{access_token:'synthetic'},sites:f.c.sites};
+ f.router.setDefaultChannel('beta');
+ for(const op of audits)await assert.rejects(f.read(op.id),/Missing project permissions/);
+ const reads=['analyze:read','assets:read','pages:read','element:read','style:read'];
+ f.grant(reads);
+ for(const op of audits){
+   const params=op.action==='audit_asset_alt_text'?{}:{page_id:'page'};
+   await f.read(op.id,params);
+   assert.equal(f.calls.at(-1).params.site_id,'site');
+   await assert.rejects(f.write(op.id,params),/Wrong execution tool/);
+   if(params.page_id)await assert.rejects(f.read(op.id,{page_id:'other'}),/does not belong/);
+ }
+ const alt='audit_tools.audit_asset_alt_text';
+ await assert.rejects(f.read(alt,{locale_id:'locale'}),/Localization/);
+ f.grant([...reads,'localization:read']);
+ f.setIntercept((tool,action)=>action==='get_site'?envelope(action,{id:'site',locales:{secondary:[{id:'locale'}]}}):undefined);
+ await f.read(alt,{locale_id:'locale'});
+ await assert.rejects(f.read(alt,{locale_id:'other'}),/does not belong/);
+});
+
+test('Beta publishing uses the new upstream tool with the same site and publish grant',async t=>{
+ const f=betaFixture(t);
+ f.grant(['pages:write']);
+ const publish='data_sites_tool.publish_site';
+ await assert.rejects(f.write(publish),/Missing project permissions/);
+ f.grant(['site:publish']);
+ await f.write(publish,{publishToWebflowSubdomain:true});
+ assert.equal(f.calls.at(-1).tool,'data_publish_tool');
+ assert.equal(f.calls.at(-1).params.site_id,'site');
 });
 
 test('project preparation returns the selected channel’s library guide and requested categories', async t => {

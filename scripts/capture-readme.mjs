@@ -278,15 +278,16 @@ try {
     const windowId = window.getMediaSourceId().split(':')[1];
     let captured = false;
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (!window.isFocused()) app.focus({steal:true});
       window.show(); window.focus();
       await promisify(execFile)('/usr/sbin/screencapture', ['-x', '-T', '1', '-l', windowId, path]);
       const pixels = nativeImage.createFromPath(path).toBitmap();
       let visible = 0;
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) visible++;
-      if (visible > 10000) { captured = true; break; }
+      if (visible > 10000 && window.isFocused()) { captured = true; break; }
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
-    if (!captured) throw new Error('Window capture was blank: ' + name);
+    if (!captured) throw new Error('Window capture was blank or lost focus: ' + name);
     await new Promise(resolve => setTimeout(resolve, 1500));
     console.log(`Saved ${path}`);
   }
@@ -908,6 +909,20 @@ try {
   await waitFor('.permission-dialog [data-slot="dialog-footer"] button:last-child');
   await verifyDialogAlignment();
   await capture('project-permissions.png');
+  if (verifyAttention) {
+    const labels = ['View backups and task status','Create backups','Restore the entire site',
+      'Read reviewer emails and history','Request, resend or cancel reviews'];
+    const states = () => evaluate(`${JSON.stringify(labels)}.map(label =>
+      document.querySelector('[aria-label="' + label + '"]')?.getAttribute('aria-checked'))`);
+    assert.deepEqual(await states(), labels.map(() => 'false'));
+    for (const [index,label] of labels.entries()) {
+      const selector = '[aria-label="' + label + '"]';
+      await click(selector);
+      assert.deepEqual(await states(), labels.map((_,i) => String(i === index)));
+      await click(selector);
+    }
+    assert.ok(await evaluate("document.querySelector('.permission-scroll').scrollWidth <= document.querySelector('.permission-scroll').clientWidth + 1"), 'Beta switches fit the permissions list');
+  }
   if (verifyDirect) {
     const read = '[aria-label="Read Library data"]', manage = '[aria-label="Share, install and manage Libraries"]';
     const before = await evaluate(`[document.querySelector('${read}').ariaChecked,document.querySelector('${manage}').ariaChecked]`);
@@ -1195,6 +1210,12 @@ try {
       if (result !== 'ok') throw new Error('Connection permission layout at ' + width + ': ' + result);
     }
     const betaSwitch = '[id="workspace_discovery:read"]';
+    // The resized demo can be inactive after a native menu closes. Restore
+    // input to this window before checking real hover and keyboard events.
+    app.focus({steal:true});
+    window.focus();
+    window.webContents.focus();
+    await new Promise(resolve=>setTimeout(resolve,250));
     const targets = await evaluate(`(() => {
       const control = document.querySelector('${betaSwitch}'), badge = control.previousElementSibling;
       document.activeElement.blur();
@@ -1246,6 +1267,13 @@ try {
     await assertUI(`document.querySelector('[aria-label="List accessible workspaces"]').getAttribute('aria-checked')==='false' && document.querySelector('[aria-label="Create and deploy standalone apps and set their access"]').getAttribute('aria-checked')==='false'`, 'connection-wide grants must default off');
     await assertUI(`document.querySelector('${aeoWrite}').getAttribute('aria-checked')==='false'`, 'workspace AEO must default off');
     await click(aeoWrite);
+    for (const action of ['move','archive']) {
+      const selector = '[id="workspace-demo-workspace-studio-workspace_aeo:' + action + '"]';
+      assert.equal(await evaluate(`document.querySelector('${selector}').getAttribute('aria-checked')`), 'false');
+      await click(selector);
+      assert.equal(await evaluate(`document.querySelector('${selector}').getAttribute('aria-checked')`), 'true');
+      await click(selector);
+    }
     await click('[aria-label="List accessible workspaces"]');
     await click(membersRead);
     await evaluate(`Array.from(document.querySelectorAll('[role="dialog"] button')).find(button=>button.textContent==='Save changes').click()`);

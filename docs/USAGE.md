@@ -187,22 +187,24 @@ Disabled projects can be tested without enabling them for AI clients. If testing
 the button’s tooltip. It tests a read, not write, delete, or publish access. Enabling a project
 exposes its allowed actions to connected AI clients; review permissions first.
 
-Use the sliders button next to a project to edit its permissions. The searchable matrix covers 36 project permission areas. The catalog contains 356 pinned router operations, including 16 separately controlled workspace actions and two account-wide operations: site metadata/publishing, CMS, pages and branches, localization, elements/builders, styles, components/props/variants, variables, GSAP interactions, assets/fonts, custom code, forms, comments, analytics, Cloud Apps, campaigns, site access, Optimize, webhooks, sitemap, enterprise settings, instructions, and Designer sessions/snapshots/uploads.
+Use the sliders button next to a project to edit its permissions. The searchable matrix covers 39 project permission areas. The catalog includes 394 operations across both channels, including 18 separately controlled workspace actions and two account-wide operations.
 
 Project overview badges show icons for Beta and permission access. Hover or keyboard-focus
 an icon to see its label; click it to open project settings. Icons stay beside the
 row controls in the compact window.
 
-The **Presets** menu includes icons for All permissions, No publishing, Read & write,
+The **Presets** menu includes icons for All standard permissions, No publishing, Read & write,
 Read only, and No permissions. **Read & write** enables reading and editing while
 turning off Delete and Publish permissions. Presets take effect when you save.
+Every preset turns off **Site backups** and **Release reviews**. Enable these
+individually after choosing a preset. They are unavailable in **Defaults**.
 
 - **Read:** inspect data.
 - **Write:** create/edit or change the Designer session.
 - **Delete:** explicit removal operations.
 - **Publish:** explicit publish/unpublish actions, including branches and CMS items.
 - A dash means Webflow currently exposes no action in that category.
-- Existing projects retain their previous permissions and enabled state. Newly discovered projects appear automatically, disabled, with all current permissions selected by default.
+- Existing projects retain their previous permissions and enabled state. Newly discovered projects appear disabled with your default permissions. A fresh installation selects all standard permissions.
 - **Defaults** sets the initial permissions. Changes apply to newly discovered projects and disabled projects still using defaults. Once enabled or explicitly customized, a project keeps its own permissions.
 - Connections expand to show their projects; global search opens matching groups. Enabled projects are listed first. **More options → Sync projects** refreshes project availability for enabled, connected connections; projects cannot be deleted locally. Previously trashed projects return disabled when available.
 - Projects follow their Webflow names until locally renamed. **Use default name** removes an override. Connections use a provider workspace name when available; otherwise their local label is retained and no Webflow default is claimed. Labels can always be overwritten.
@@ -437,6 +439,23 @@ that includes it. Install the Mac app in Applications before using auto-updates.
 If checking or downloading fails, the app shows a safe error message and does not
 install an unverified update. Check again to retry, or use GitHub Releases.
 
+### If MCP Router cannot start
+
+After an interrupted shutdown, reopen the app. It checks the local connection
+and recovers abandoned startup locks automatically. You can leave `daemon.lock`
+and `router.sock` in place.
+
+- If another copy is still starting, wait 30 seconds and try again. If it is
+  already running, open that copy or quit it completely. On macOS, choose
+  **MCP Router → Quit**. Closing the window keeps the router running.
+- If the dashboard port is busy, quit the app using the port shown in the
+  message. The desktop app uses port `43127`.
+- If the app cannot access the [data folder](#local-trust-boundary), check
+  that your account can read and write it and that the disk has free space.
+- If the encryption key is missing or saved connections cannot be opened,
+  leave the folder intact. Contact support with the message and app version.
+  Keep the folder, keys, and login files private.
+
 ### Launch at startup
 
 In the installed macOS or Windows app, enable **Settings → Launch at startup**
@@ -638,12 +657,16 @@ current rules, validate and preview the exact change, then use its preview token
 A rule update replaces that whole rule type. Follow Webflow's explicit confirmation
 flow for high-risk changes and inspect per-host results after partial failures.
 
-Under **Connection permissions → Workspace actions**, **Workspace AEO** Read and Write are separate,
-default-off Beta grants. They cover brands, topics and tracked prompts across the
-verified workspace, including sites disabled in the router. Write creates topics
-and prompts; it does not grant project access. Workspace Members Delete also allows
-bulk member removal and invitation cancellation. These changes can take effect
-immediately across the whole workspace; inspect individual outcomes before retrying.
+Under **Connection permissions → Workspace actions**, **Workspace AEO** has four
+independent Beta switches. All start off and cover the verified workspace,
+including disabled sites. Read covers brands, topics and prompts. Write creates
+topics and prompts. **Move tracked prompts between topics** moves up to 100 at
+once within one brand. **Archive a topic and all its prompts** stops all of those
+prompts. Move any you want to keep first. The desktop app asks for confirmation
+each time. Webflow cannot reverse archival through MCP.
+
+Workspace Members Delete allows bulk member removal and invitation cancellation
+on Stable and Beta. Check each outcome before retrying a partial batch.
 
 Beta Release operations now use `data_releases_read_tool` and
 `data_releases_write_tool`. Discover their current operation IDs instead of reusing
@@ -658,8 +681,42 @@ Performance diagnostics on Stable and Beta use Analytics Read and Custom code Re
 not measured load times, Lighthouse scores or Core Web Vitals. The optional page
 filter is checked against the selected project.
 
+Beta site audits require Analytics Read plus the relevant project access.
+Page settings require Pages Read. Accessibility and checkout checks also require
+Elements Read. Invalid style checks additionally require Styles Read. Missing
+alt text checks require Assets Read. Checks of secondary locales also require
+Localization Read. On either channel, changing a localized image requires
+Localization Write alongside Elements Write and Custom code Write.
+
+## Beta backups and Release reviews
+
+In Managed project permissions, search for **backups** or **reviews**. These
+switches start off. Choose Beta for the project to use the operations.
+
+- **View backups and task status** shows the site's backups and tracks backup
+  and restore jobs. Creating backups and restoring the site each require this
+  permission and a separate switch. Check task status before taking the next step.
+- **Restore the entire site** replaces the site and locks it while Webflow
+  works. Check the site and backup in the desktop confirmation. Webflow takes a
+  backup first. To undo, find `preRestoreBackupId` in the finished task and
+  confirm a new restore of that backup.
+- **Read reviewer emails and history** also requires Pages Read. It exposes the
+  latest review, including reviewer addresses, messages and events. **Request,
+  resend or cancel reviews** requires both read permissions. Requests and
+  reminders email reviewers. Approval takes place in Webflow.
+
+All changes require Instructions Read and a current project preparation.
+Managed restores and topic archival each need a fresh confirmation in the
+desktop app. Canceling, waiting a minute or running only the standalone server
+leaves the target unchanged. Direct Webflow connections bypass these controls.
+
 ## Shared Libraries
 
 In project settings, search for **Libraries** to see Webflow’s two permission labels. **Read Library data** allows workspace catalog, installation and job-status reads. **Share, install and manage Libraries** enables changelog jobs, installation, import, updates, removal, sharing, multi-site pushes and automatic installation on future workspace sites. The selected Webflow authorization, role and plan must also allow the operation.
 
-Both controls start off for existing projects and saved defaults. Only the All permissions preset selects library management. For a push, review the installation list and name each destination explicitly. Each destination must be enabled on the same connection, workspace and channel with library management granted. Follow the live Libraries guide to preview changes, confirm with the user, then poll the matching status operation.
+Both controls start off for existing projects and saved defaults. Only the All standard permissions preset selects library management. For a push, review the installation list and name each destination explicitly. Each destination must be enabled on the same connection, workspace and channel with library management granted. Follow the live Libraries guide to preview changes, confirm with the user, then poll the matching status operation.
+
+Library settings and pushes always use the selected site in Managed mode.
+Reading tag style priority requires both Library and Styles read access.
+Changing it requires both management and Styles write access too. Supply all
+the site's libraries with tag styles exactly once, highest priority first.

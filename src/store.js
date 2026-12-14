@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { EventEmitter } from 'node:events';
 import privateDirectories from './private-directory.cjs';
+import startup from './startup-errors.cjs';
 import { compareGrants } from './grant-comparison.js';
 import { GROUPS, permissions } from './permissions.js';
 import path from 'node:path';
@@ -19,14 +20,19 @@ export class Store extends EventEmitter {
     this.dir = dir;
     if (secured !== securedDirectory) privateDirectories.privateDirectory(dir);
     const keyFile = path.join(dir, 'vault.key');
-    if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, randomBytes(32), { flag: 'wx', mode: 0o600 });
+    this.file = path.join(dir, 'vault.enc');
+    if (!fs.existsSync(keyFile)) {
+      if (fs.existsSync(this.file)) throw new startup.StartupError('missingKey');
+      fs.writeFileSync(keyFile, randomBytes(32), { flag: 'wx', mode: 0o600 });
+    }
     fs.chmodSync(keyFile, 0o600);
     this.key = fs.readFileSync(keyFile);
-    this.file = path.join(dir, 'vault.enc');
     this.data = { connections: {}, projects: {}, audit: [] };
     if (fs.existsSync(this.file)) {
       fs.chmodSync(this.file, 0o600);
       const bytes = fs.readFileSync(this.file);
+      // The vault header always contains a 12-byte IV and a 16-byte tag.
+      if (bytes.length < 28) throw new startup.StartupError('vault');
       const decipher = createDecipheriv('aes-256-gcm', this.key, bytes.subarray(0, 12));
       decipher.setAuthTag(bytes.subarray(12, 28));
       this.data = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString());
