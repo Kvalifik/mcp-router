@@ -19,6 +19,10 @@ export function validatePermissions(value) {
 const ajv = new Ajv({ strict: false, validateFormats: false, allErrors: false });
 const validators = new WeakMap();
 export function operation(id, channel='stable') { const op=CATALOG.find(o=>o.id===id); if(!op)throw new Error('Unknown operation');const {channelSchemas,...selected}=op;return {...selected,schema:channelSchemas?.[channel]||op.schema}; }
+// Webflow lists these tools for EU workspaces, but Analyze, Optimize and AEO do
+// not run there. Reject them rather than return empty data that looks real.
+const EU_UNAVAILABLE = new Set(['data_analyze_tool','data_optimize_tool','data_aeo_tool','data_recommendations_tool','data_aeo_brand_presences_tool']);
+export const regionSupports = (op, region = 'us') => region !== 'eu' || !EU_UNAVAILABLE.has(op.tool);
 // Webflow may rename a tool on one channel. Calls keep the catalog's family name
 // (operation IDs, grants and ownership checks) and resolve the upstream tool here.
 export function upstreamTool(tool, args, channel) {

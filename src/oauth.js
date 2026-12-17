@@ -2,10 +2,16 @@ import { AgentError, authorizationRequired } from './agent-errors.js';
 import { randomBytes } from 'node:crypto';
 import { auth } from '@modelcontextprotocol/sdk/client/auth.js';
 
-export const WEBFLOW_URL = 'https://mcp.webflow.com/mcp';
-export function endpoint(channel = 'stable') {
+// Webflow runs separate US and EU deployments with their own accounts and grants.
+// A connection keeps the region it was created with; existing connections are US.
+const ORIGINS = { us: 'https://mcp.webflow.com', eu: 'https://mcp.eu.webflow.com' };
+export function regionOrigin(region = 'us') {
+  if (typeof region !== 'string' || !Object.hasOwn(ORIGINS, region)) throw new Error('Invalid Webflow region');
+  return ORIGINS[region];
+}
+export function endpoint(channel = 'stable', region = 'us') {
   if (!['stable','beta'].includes(channel)) throw new Error('Invalid MCP channel');
-  return channel === 'beta' ? 'https://mcp.webflow.com/beta/mcp' : WEBFLOW_URL;
+  return regionOrigin(region) + (channel === 'beta' ? '/beta/mcp' : '/mcp');
 }
 export function session(store,id,channel='stable') {
   endpoint(channel); const c=store.connection(id);
@@ -13,10 +19,15 @@ export function session(store,id,channel='stable') {
 }
 export const nonce = () => randomBytes(32).toString('base64url');
 
-// OAuth discovery cannot send credentials to arbitrary hosts or follow HTTP redirects.
-export async function webflowFetch(input, init = {}) {
+// OAuth discovery cannot send credentials to arbitrary hosts, to the other
+// Webflow region, or follow HTTP redirects.
+export const webflowFetch = (region = 'us') => {
+  const origin = regionOrigin(region);
+  return (input, init) => regionFetch(origin, input, init);
+};
+async function regionFetch(origin, input, init = {}) {
   const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-  if (url.origin !== 'https://mcp.webflow.com') throw new Error('Unexpected OAuth or MCP origin');
+  if (url.origin !== origin) throw new Error('Unexpected OAuth or MCP origin');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
@@ -29,7 +40,8 @@ export class Provider {
     this.store = store; this.id = id; this.origin = origin; this.interactive = interactive; this.channel=channel; endpoint(channel);
   }
   get c() { return session(this.store,this.id,this.channel); }
-  get serverUrl() { return endpoint(this.channel); }
+  get region() { return this.store.connection(this.id).region || 'us'; }
+  get serverUrl() { return endpoint(this.channel, this.region); }
   get redirectUrl() { return `${this.origin}/oauth/callback/${this.id}`; }
   get clientMetadata() {
     return {
@@ -78,7 +90,7 @@ export class Provider {
   }
   redirectToAuthorization(url) {
     if (!this.interactive) throw authorizationRequired();
-    if (url.origin !== 'https://mcp.webflow.com') throw new Error('Unexpected authorization origin');
+    if (url.origin !== regionOrigin(this.region)) throw new Error('Unexpected authorization origin');
     this.store.save();
     this.authorizationUrl = url.toString();
   }
@@ -102,9 +114,11 @@ export class Provider {
 }
 
 export class OAuthManager {
-  constructor(store, origin, { authFn = auth, fetchFn = webflowFetch } = {}) {
+  constructor(store, origin, { authFn = auth, fetchFn } = {}) {
     this.store = store; this.origin = origin; this.authFn = authFn; this.fetchFn = fetchFn;
   }
+  // The server address and the only reachable origin always follow the connection's region.
+  options(provider) { return { serverUrl: provider.serverUrl, fetchFn: this.fetchFn || webflowFetch(provider.region) }; }
   provider(id, interactive = false, channel = 'stable') { return new Provider(this.store, id, this.origin, interactive, channel); }
   async begin(id, channel = this.store.data.settings?.defaultChannel || 'stable') {
     const root=this.store.connection(id), c=session(this.store,id,channel);
@@ -114,7 +128,7 @@ export class OAuthManager {
     c.status = 'awaiting_authorization'; this.store.save();
     const provider = this.provider(id, true, channel);
     try {
-      const result = await this.authFn(provider, { serverUrl: endpoint(channel), fetchFn: this.fetchFn });
+      const result = await this.authFn(provider, this.options(provider));
       if (result !== 'REDIRECT' || !provider.authorizationUrl || root.deletedAt || !c.pending) throw new Error('OAuth did not produce an authorization URL');
       return { url: provider.authorizationUrl, browserNonce: c.pending.browserNonce };
     } catch {
@@ -132,7 +146,8 @@ export class OAuthManager {
     pending.used = true; this.store.save();
     try {
       if (error || !code) throw new Error('Authorization was not completed');
-      const result = await this.authFn(this.provider(id, true, channel), { serverUrl: endpoint(channel), authorizationCode: code, fetchFn: this.fetchFn });
+      const provider = this.provider(id, true, channel);
+      const result = await this.authFn(provider, { ...this.options(provider), authorizationCode: code });
       if (result !== 'AUTHORIZED') throw new Error('Authorization was not completed');
       return channel;
     } finally { delete c.pending; this.store.save(); }
@@ -140,6 +155,7 @@ export class OAuthManager {
   async refresh(id, channel='stable') {
     const c=session(this.store,id,channel);
     if (!this.store.connection(id).enabled || !c.tokens?.refresh_token) throw new Error('No enabled connection with a refresh token');
-    if (await this.authFn(this.provider(id, false, channel), { serverUrl: endpoint(channel), fetchFn: this.fetchFn }) !== 'AUTHORIZED') throw new Error('Reconnect required');
+    const provider = this.provider(id, false, channel);
+    if (await this.authFn(provider, this.options(provider)) !== 'AUTHORIZED') throw new Error('Reconnect required');
   }
 }

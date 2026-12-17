@@ -159,7 +159,7 @@ export function createDashboard(router, oauth, origin, { managementToken = nonce
         if (Object.keys(data).length !== 1 || !Object.hasOwn(data, 'permissions')) throw new Error('Invalid settings');
         router.setDefaultPermissions(data.permissions); return json(res, { ok:true });
       }
-      if (url.pathname === '/api/connections') return json(res, { id: router.createConnection(data.name) });
+      if (url.pathname === '/api/connections') return json(res, { id: router.createConnection(data.name, data.region) });
       if (url.pathname === '/api/projects') return json(res, { id: router.saveProject(data) });
       if (url.pathname === '/api/verify') return json(res, await router.verify(data.connectionIds));
       const match = url.pathname.match(/^\/api\/connections\/([a-f0-9-]+)\/(authorize|check|refresh|toggle)$/);

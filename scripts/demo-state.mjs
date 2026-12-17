@@ -30,9 +30,10 @@ export function createDemoState(seed) {
       if (!Array.isArray(body.ids) || body.ids.length !== state.connections.length || new Set(body.ids).size !== body.ids.length || body.ids.some(id => !state.connections.some(c => c.id === id))) throw new Error('Invalid order');
       state.connections = body.ids.map(id => state.connections.find(c => c.id === id));
     } else if (path === '/connections') {
+      if (body.region !== undefined && !['us', 'eu'].includes(body.region)) throw new Error('Invalid Webflow region');
       const id = `demo-added-${++sequence}`;
       const name = `Demo connection ${sequence}`;
-      state.connections.push({ id, name, sourceName: name, enabled: true, channel: state.settings.defaultChannel, channels: {} });
+      state.connections.push({ id, name, sourceName: name, region: body.region || 'us', enabled: true, channel: state.settings.defaultChannel, channels: {} });
       return { id };
     } else if (path === '/read-project') {
       const project = state.projects.find(p => p.id === body.projectId);

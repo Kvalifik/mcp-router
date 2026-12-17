@@ -762,3 +762,37 @@ Keep #78 separate because Electron 45 changes Chromium and Node.js and needs
 signed runtime and updater testing after its macOS check is resolved. Defer
 the seven UI and build updates in #84 for a separate review of Radix dialogs,
 icons, Tailwind class handling and Vite/Rolldown packaging on all platforms.
+
+## 0.13.0 compatibility review
+
+The December 17 review covers Webflow MCP 2.4, published the same day, using
+complete, separately authorized Stable and Beta inventories, general and category
+guidance, descriptions and envelopes. Refresh the reviewed definitions with
+`python3 scripts/build-catalog.py --refresh-0130 STABLE.json BETA.json`.
+
+- Stable has 50 tools. Webflow deprecated its combined Sites, Pages and Forms
+  tools and the CMS publishing actions there, with no removal date. Stable now
+  calls the read, write and publish replacements already used on Beta. Every
+  deprecated action matched its replacement exactly. Operation IDs, grants,
+  targeting and ownership checks did not change.
+- Nineteen reviewed Beta actions are now on Stable: five audits, six backup and
+  restore actions, five slot-default actions, image import, page folders and
+  workspace listing. Standalone app creation follows from the new Stable
+  `create_app` fields. Their permissions are unchanged. Backups stay opt-in and
+  restores still need desktop confirmation. A backup grant saved for a project
+  applies on whichever channel it uses.
+- Beta has the same 52 tools. Interactions accept `transform` and `style` as
+  aliases; the remaining changes are descriptions.
+- The catalog checker accepts a deprecated action only while it is identical to
+  the replacement in use. New or changed actions on those tools still need review.
+- Connections have a fixed US or EU region. OAuth discovery, registration, token
+  refresh and MCP requests are restricted to that region's origin. Analyze,
+  Optimize and AEO tools are listed by Webflow for EU workspaces but do not work
+  there, so Managed projects hide and reject them.
+- Not verified: authorized calls to either EU server, because no EU workspace was
+  available. Unauthenticated discovery succeeded for both. Webflow states that
+  the EU server has the same tools as the US server except `ask_webflow_ai`, and
+  does not document the EU Beta server.
+
+Read-only checks with existing grants passed on both US channels for site
+details, pages, folders, forms and backups. #78 and #84 remain separate.

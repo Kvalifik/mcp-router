@@ -68,6 +68,28 @@ then use router permissions to limit AI access. Narrower authorization is suppor
 the router cannot grant access that Webflow did not authorize. New projects start
 disabled, with default permissions selected. Review them before enabling projects.
 
+### EU-hosted workspaces
+
+Webflow’s [EU hosting](https://developers.webflow.com/data/docs/working-with-eu-hosting)
+has its own accounts, sites and authorization. When adding a connection, choose
+**Webflow hosting → EU (eu.webflow.com)** if you sign in at eu.webflow.com.
+Connections created earlier use US hosting.
+
+- Each connection keeps its region. To use both, add one connection for each.
+  To change region, delete the connection and add a new one.
+- EU connections contact only Webflow’s EU server, and US connections only the
+  US server. Neither falls back to the other.
+- The connection summary shows **EU**. Site and Designer links open the EU addresses.
+- Webflow does not offer Analyze, Optimize or AEO for EU workspaces. Managed
+  projects hide and reject those reports, so an empty result is not mistaken for
+  real data. Site audits and performance diagnostics still use Analytics Read.
+- Webflow documents the Stable EU server. Its EU Beta server responds but is not
+  documented, so treat EU Beta as experimental.
+- For Designer tools in EU workspaces, open the **Webflow MCP** app in the Designer.
+
+Versions before 0.13 do not support EU hosting. Delete EU connections before
+installing an older version.
+
 Open a connection’s **More options → Reconnect Webflow** to review Stable and Beta
 authorization separately and compare their authorized project inventories.
 You can authorize or reconnect while the connection is off. Authorization refreshes
@@ -228,7 +250,7 @@ A site can report its parent workspace even when you selected only that site.
 Seeing workspace controls tells you which workspace an action would affect.
 Webflow still checks what the signed-in user authorized.
 
-A **β** badge beside a switch means the action requires Beta. Hover over the badge for the tooltip. Screen readers announce the requirement with the switch.
+A **β** badge beside a switch, such as the Workspace AEO switches, means the action requires Beta. Hover over the badge for the tooltip. Screen readers announce the requirement with the switch.
 
 **Discovery and app creation** controls two actions for the connection.
 **Workspace actions** controls membership and Workspace AEO for each identified
@@ -569,9 +591,9 @@ site-scoped history. Merged Releases remain unavailable to lifecycle mutations.
 These actions and the `create_page.site_branch_id` parameter are unavailable on
 Stable. Page branches remain separate operations.
 
-Beta supports the reviewed GSAP, Cloud Apps, Campaigns, Members and Optimize
-operations and Modal schemas. AEO recommendation settings have a separate project
-write grant. Under **Connection permissions → Discovery and app creation**, two
+Stable and Beta support the reviewed GSAP, Cloud Apps, Campaigns, Members and Optimize
+operations and Modal schemas. AEO recommendation settings require Beta and a separate
+project write grant. Under **Connection permissions → Discovery and app creation**, two
 default-off connection grants allow listing all accessible workspaces and creating standalone Cloud apps.
 Standalone creation can deploy code to a new site and set its folder and access mode.
 The request has no workspace selector. It requires Custom code write and Cloud Apps
@@ -580,7 +602,7 @@ in the router. Use `data_apps_tool.create_standalone_app` for this path; regular
 `create_app` always attaches to the approved project. Existing saved project or
 workspace-member permissions never grant these connection-wide capabilities.
 
-### Beta slot defaults and Release details
+### Slot defaults and Release details
 
 Beta adds `get_site_branch_freshness` and `list_site_branch_changes` under Pages Read and
 `update_site_branch_details` under Pages Write, with Release ownership checks.
@@ -592,7 +614,7 @@ they are not a diff against main. Follow `pagination.nextCursor` while
 `pagination.hasMore` is true, even for short pages. These capabilities remain
 unavailable on Stable.
 
-The Beta component-slot actions require a verified site page and site-owned
+On Stable and Beta, component-slot actions require a verified site page and site-owned
 components. `get_slot_default` uses Component properties Read;
 `add_to_slot_default` uses Write; `remove_from_slot_default` and `clear_slot`
 use Delete. `reset_slot_to_default` requires both Write and Delete because it
@@ -681,17 +703,18 @@ Performance diagnostics on Stable and Beta use Analytics Read and Custom code Re
 not measured load times, Lighthouse scores or Core Web Vitals. The optional page
 filter is checked against the selected project.
 
-Beta site audits require Analytics Read plus the relevant project access.
+Site audits on Stable and Beta require Analytics Read plus the relevant project access.
 Page settings require Pages Read. Accessibility and checkout checks also require
 Elements Read. Invalid style checks additionally require Styles Read. Missing
 alt text checks require Assets Read. Checks of secondary locales also require
 Localization Read. On either channel, changing a localized image requires
 Localization Write alongside Elements Write and Custom code Write.
 
-## Beta backups and Release reviews
+## Backups and Release reviews
 
 In Managed project permissions, search for **backups** or **reviews**. These
-switches start off. Choose Beta for the project to use the operations.
+switches start off. Backups work on Stable and Beta. Release reviews require Beta.
+The switches belong to the project, so they apply to whichever version it uses.
 
 - **View backups and task status** shows the site's backups and tracks backup
   and restore jobs. Creating backups and restoring the site each require this

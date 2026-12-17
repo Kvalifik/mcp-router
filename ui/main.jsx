@@ -26,6 +26,7 @@ import appPackage from '../package.json';
 import kvalifikLogo from '../assets/brand/kvalifik.svg';
 
 const connectionPermissionTitle = 'Connection permissions';
+const regionLabels = {us:'US (webflow.com)', eu:'EU (eu.webflow.com)'};
 
 // Animate the native scrollbar gutter itself, so every descendant reflows together.
 function useAnimatedScrollbars() {
@@ -89,7 +90,7 @@ function connectionSummary(connection) {
   if (grant?.authorized && grant.inventoryPending) return 'Checking project access…';
   const {projects, accessMode, enabled} = connection;
   const access = accessMode === 'direct' ? 'Direct Webflow' : `${projects.filter(p => p.enabled).length} enabled`;
-  return `${projects.length} ${projects.length === 1 ? 'project' : 'projects'} · ${access}${enabled ? '' : ' · Connection off'}`;
+  return `${projects.length} ${projects.length === 1 ? 'project' : 'projects'} · ${access}${connection.region === 'eu' ? ' · EU' : ''}${enabled ? '' : ' · Connection off'}`;
 }
 
 function AnimatedConnection({ children, ...props }) {
@@ -142,11 +143,12 @@ const specialPermissions = {
     hint: 'Read includes the workspace library catalog. Manage includes sharing, removing libraries, pushing updates to enabled sites, and auto-install on future workspace sites.'
   },
   backups: {
-    beta:true,
+    optIn:true,
     labels: {read:'View backups and task status', write:'Create backups', restore:'Restore the entire site'},
     hint: 'Creating and restoring require backup access and Instructions read access. Each restore asks for confirmation, then replaces and locks the site until Webflow finishes.'
   },
   release_reviews: {
+    optIn:true,
     beta:true,
     labels: {read:'Read reviewer emails and history', write:'Request, resend or cancel reviews'},
     hint: 'Reviews require Pages read access. Changes also require review and Instructions read access. Requests and reminders send email.'
@@ -201,18 +203,20 @@ function BetaBadge({ project, connection, onClick }) {
     </TooltipContent>
   </Tooltip>;
 }
-function ProjectLinks({project}) {
+function ProjectLinks({project, region}) {
   const slug=project.shortName;
   if(!slug)return null;
+  const eu=region==='eu';
+  const site=`${slug}.${eu?'eu.':''}webflow.io`;
   const open=destination=>async e=>{
     if(!window.routerDesktop)return;
     e.preventDefault();
-    try { await window.routerDesktop.openProject(slug,destination); }
+    try { await window.routerDesktop.openProject(slug,destination,region); }
     catch { notice.error('Could not open the project link.'); }
   };
   return <div className="project-links flex shrink-0 items-center gap-0 text-xs text-muted-foreground">
-    <Button asChild variant="ghost" size="icon-xs" className="project-site-link shrink-0 text-muted-foreground"><a href={`https://${slug}.webflow.io/`} target="_blank" rel="noopener noreferrer" title={`${slug}.webflow.io`} aria-label={`Open ${project.name} site (${slug}.webflow.io)`} onClick={open('site')}><span className="full-window-only truncate">{slug}.webflow.io</span><ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Button>
-    <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground"><a href={`https://webflow.com/design/${encodeURIComponent(slug)}`} target="_blank" rel="noopener noreferrer" title="Open in Designer" aria-label={`Open ${project.name} in Designer`} onClick={open('designer')}><Paintbrush className="size-3.5" /></a></Button>
+    <Button asChild variant="ghost" size="icon-xs" className="project-site-link shrink-0 text-muted-foreground"><a href={`https://${site}/`} target="_blank" rel="noopener noreferrer" title={site} aria-label={`Open ${project.name} site (${site})`} onClick={open('site')}><span className="full-window-only truncate">{site}</span><ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Button>
+    <Button asChild variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground"><a href={`https://${eu?'eu.':''}webflow.com/design/${encodeURIComponent(slug)}`} target="_blank" rel="noopener noreferrer" title="Open in Designer" aria-label={`Open ${project.name} in Designer`} onClick={open('designer')}><Paintbrush className="size-3.5" /></a></Button>
   </div>;
 }
 function PermissionForm({ model, data, busy, perform, close, connect, refresh }) {
@@ -265,7 +269,7 @@ function PermissionForm({ model, data, busy, perform, close, connect, refresh })
   const keys = data.permissionGroups.flatMap(g => g.modes.map(m => `${g.area}:${m}`));
   const groups = data.permissionGroups.filter(g => {
     const options = specialPermissions[g.area];
-    if (defaults && options?.beta) return false;
+    if (defaults && options?.optIn) return false;
     return [g.title, options?.beta ? 'Beta' : '', ...Object.values(options?.labels || {})].join(' ').toLowerCase().includes(query.toLowerCase());
   });
   const preset = type => setGrants(presetGrants(keys, type));
@@ -294,7 +298,7 @@ function PermissionForm({ model, data, busy, perform, close, connect, refresh })
         <div className="permission-frame"><Table containerClassName="permission-container" className="permission-table text-xs" aria-label="Permission areas"><TableHeader><TableRow><TableHead className="p-3 text-left">Area</TableHead>{MODES.map(m=><TableHead key={m} className="p-2 text-center capitalize">{m}</TableHead>)}</TableRow></TableHeader><TableBody className="permission-scroll">
           {groups.map(g=>specialPermissions[g.area] ? <TableRow key={g.area}><TableCell colSpan={5} className="p-3 whitespace-normal">
             <fieldset className="w-full min-w-0 space-y-2"><legend className="font-medium">{g.title}
-              {specialPermissions[g.area].beta && <Badge variant="outline" className="ml-2">β Beta · Opt in</Badge>}
+              {specialPermissions[g.area].optIn && <Badge variant="outline" className="ml-2">{specialPermissions[g.area].beta ? 'β Beta · Opt in' : 'Opt in'}</Badge>}
             </legend>
               {Object.entries(specialPermissions[g.area].labels).map(([mode,label])=><label key={mode} className="flex items-center justify-between gap-3">{label}<Switch aria-label={label} checked={!!grants[g.area+':'+mode]} disabled={busy} onCheckedChange={value=>setGrants({...grants,[g.area+':'+mode]:value})} /></label>)}
               <p className="text-muted-foreground">{specialPermissions[g.area].hint}</p>
@@ -362,7 +366,7 @@ function ConnectionPermissionForm({connection,busy,perform,close}) {
         <div className="space-y-3 pt-3">{[
           ['workspace_discovery:read','List accessible workspaces'],
           ['standalone_apps:write','Create and deploy standalone apps and set their access'],
-        ].map(([key,label]) => <ConnectionPermissionRow key={key} id={key} label={label} requiresBeta
+        ].map(([key,label]) => <ConnectionPermissionRow key={key} id={key} label={label}
           disabled={busy} checked={connectionEdits[key] ?? connection.connectionPermissions?.[key] ?? false}
           onCheckedChange={value => setConnectionEdits(current => ({...current,[key]:value}))} />)}</div>
       </fieldset>
@@ -652,11 +656,20 @@ function App() {
         <p className="text-sm">Select the projects you want to manage and allow the requested permissions so MCP Router can support its full feature set. You’ll control what your AI tools can actually do using per-project permissions here.</p>
         <p className="text-sm font-medium">New projects start disabled. Review their permissions before enabling them.</p>
         <p className="text-xs text-muted-foreground">You can choose fewer projects or permissions. Features requiring access you haven’t granted won’t be available. Router restrictions apply only to actions passing through MCP Router.</p>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3"><Label htmlFor="connection-region">Webflow hosting</Label>
+            <ActionMenu trigger={<Button id="connection-region" type="button" variant="outline" size="sm" disabled={busy||!!displayedModal.connectionId}><AnimatedText>{regionLabels[displayedModal.region||'us']}</AnimatedText><ChevronDown className="size-3.5" /></Button>}
+              items={Object.entries(regionLabels).map(([value,label])=>({id:`region-${value}`,label,checked:(displayedModal.region||'us')===value,onSelect:()=>setModal({type:'connect',region:value})}))} /></div>
+          <p className="text-xs text-muted-foreground">{displayedModal.region==='eu'
+            ? 'Sign in with your eu.webflow.com account. Analyze, Optimize and AEO aren’t available for EU workspaces. You can’t change hosting after connecting.'
+            : 'Choose EU only if you sign in to Webflow at eu.webflow.com.'}</p>
+        </div>
         <DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setModal(null)}>Cancel</Button><Button disabled={busy} onClick={()=>action(async()=>{
-          const id=displayedModal.connectionId || (await perform('/api/connections')).id;
+          const region=displayedModal.region||'us';
+          const id=displayedModal.connectionId || (await perform('/api/connections',{region})).id;
           revealConnection.current = id;
           setQuery(''); setPinnedOnly(false);
-          setModal({type:'connect',connectionId:id});
+          setModal({type:'connect',connectionId:id,region});
           setExpanded(prev=>({...prev,[id]:true}));
           await connect(id);setModal(null);
         })}><AnimatedText>{busy?'Opening…':'Continue to Webflow'}</AnimatedText></Button></DialogFooter>
@@ -664,6 +677,7 @@ function App() {
       {displayedModal&&['permissions','defaults'].includes(displayedModal.type)&&<PermissionForm key={`${displayedModal.type}-${displayedModal.item?.id||''}`} model={displayedModal} data={data} busy={busy} perform={perform} connect={connect} refresh={load} close={()=>setModal(null)} />}
       {displayedModal?.type==='channel'&&<div className="dialog-scroll space-y-4">
         <p className="text-xs text-muted-foreground">Authorize the projects and permissions you want this connection to use, then limit AI access in each project’s settings. Narrower authorization is supported. When reconnecting, include any projects that should keep access.</p>
+        {data.connections.find(c=>c.id===displayedModal.item.id)?.region==='eu'&&<p className="text-xs text-muted-foreground">This connection uses EU hosting. Sign in with your eu.webflow.com account.</p>}
         {['stable','beta'].map(channel=>{const c=data.connections.find(c=>c.id===displayedModal.item.id),state=c?.channels?.[channel];return <div key={channel} className="rounded-md border bg-background p-3 space-y-3"><div className="flex items-center justify-between gap-3"><div><Label>{channel==='beta'?'β Beta':'Stable'}</Label><p className="text-xs text-muted-foreground"><AnimatedText>{state?.authorized?(state.inventoryPending?'Checking project access…':`${state.siteIds?.length||0} ${state.siteIds?.length===1?'project':'projects'} authorized`):'Authorization required'}</AnimatedText></p></div><Button variant="outline" size="sm" disabled={busy||!c} onClick={()=>action(async()=>{await connect(c.id,channel);},'Complete authorization in your browser.')}><AnimatedText>{`${state?.authorized?'Reconnect':'Authorize'} ${channel==='beta'?'β Beta':'Stable'}`}</AnimatedText></Button></div></div>;})}
         <GrantComparison connection={data.connections.find(c=>c.id===displayedModal.item.id)} busy={busy} onReconnect={()=>action(async()=>{await connect(displayedModal.item.id,'beta');},'Complete β Beta authorization in your browser.')} />
         <p className="text-xs text-muted-foreground">The default is set in Settings. β Beta uses the existing permission catalog; new or changed tools are not automatically enabled. Router limits do not change access in Webflow or other integrations.</p>
@@ -718,7 +732,7 @@ function App() {
         </div>}
         <AccordionContent className="pb-0">{c.accessMode==='direct'&&<p className="border-t px-4 py-3 text-xs text-muted-foreground"><span className="font-medium text-foreground">Direct Webflow: project permissions don’t apply.</span> Project switches and connection permissions are inactive. Access follows the selected Webflow authorization and may include other projects or workspaces.</p>}<AnimatedProjectList label={`${c.name} projects`} ids={c.visible.map(p=>p.id)}>
           {!c.visible.length&&<p className="p-5 text-sm text-muted-foreground"><AnimatedText>{c.tokenFingerprint?'Sync this connection to discover projects.':'Connect with OAuth to discover projects.'}</AnimatedText></p>}
-          {c.visible.map(p=><div key={p.id} data-project-id={p.id} className="project-row flex items-center gap-2 pl-8 pr-3 py-2.5"><Button variant="ghost" size="icon-xs" className={`-ml-5 shrink-0 ${p.favourite?'text-foreground':'text-muted-foreground'}`} aria-pressed={!!p.favourite} aria-label={`${p.favourite?'Unpin':'Pin'} ${p.name}`} disabled={busy} onClick={()=>action(()=>perform(`/api/projects/${p.id}/edit`,{favourite:!p.favourite}))}><AnimatedSwap icon value={p.favourite} className="size-3.5"><Pin className={`size-3.5 ${p.favourite?'fill-current':''}`} /></AnimatedSwap></Button><div className="project-name mr-auto min-w-0"><div className="project-title flex min-w-0 items-center gap-1"><h3 className="truncate text-sm font-medium" title={p.name}><AnimatedText className="max-w-full truncate">{p.name}</AnimatedText></h3><ProjectLinks project={p} /></div></div><div className="project-controls flex shrink-0 items-center gap-0.5"><div className="project-badges flex items-center gap-2">{c.accessMode!=='direct'&&(p.channel&&p.channel!=='inherit'?p.channel:c.channel)==='beta'&&<BetaBadge project={p} connection={c} onClick={()=>setModal({type:'permissions',item:p})} />}{readiness.issues.some(i=>i.projectId===p.id)?<AccessIssueBadge issues={readiness.issues.filter(i=>i.projectId===p.id)} name={p.name} onClick={event=>openIssues({projectId:p.id,connectionId:c.id},event.currentTarget)} />:<AccessBadge project={p} connection={c} permissionKeys={permissionKeys} onClick={()=>setModal(c.accessMode==='direct'?{type:'accessMode',item:c}:{type:'permissions',item:p})} />}</div>
+          {c.visible.map(p=><div key={p.id} data-project-id={p.id} className="project-row flex items-center gap-2 pl-8 pr-3 py-2.5"><Button variant="ghost" size="icon-xs" className={`-ml-5 shrink-0 ${p.favourite?'text-foreground':'text-muted-foreground'}`} aria-pressed={!!p.favourite} aria-label={`${p.favourite?'Unpin':'Pin'} ${p.name}`} disabled={busy} onClick={()=>action(()=>perform(`/api/projects/${p.id}/edit`,{favourite:!p.favourite}))}><AnimatedSwap icon value={p.favourite} className="size-3.5"><Pin className={`size-3.5 ${p.favourite?'fill-current':''}`} /></AnimatedSwap></Button><div className="project-name mr-auto min-w-0"><div className="project-title flex min-w-0 items-center gap-1"><h3 className="truncate text-sm font-medium" title={p.name}><AnimatedText className="max-w-full truncate">{p.name}</AnimatedText></h3><ProjectLinks project={p} region={c.region} /></div></div><div className="project-controls flex shrink-0 items-center gap-0.5"><div className="project-badges flex items-center gap-2">{c.accessMode!=='direct'&&(p.channel&&p.channel!=='inherit'?p.channel:c.channel)==='beta'&&<BetaBadge project={p} connection={c} onClick={()=>setModal({type:'permissions',item:p})} />}{readiness.issues.some(i=>i.projectId===p.id)?<AccessIssueBadge issues={readiness.issues.filter(i=>i.projectId===p.id)} name={p.name} onClick={event=>openIssues({projectId:p.id,connectionId:c.id},event.currentTarget)} />:<AccessBadge project={p} connection={c} permissionKeys={permissionKeys} onClick={()=>setModal(c.accessMode==='direct'?{type:'accessMode',item:c}:{type:'permissions',item:p})} />}</div>
             <IconButton label={`Settings for ${p.name}`} icon={Settings2} disabled={busy||c.accessMode==='direct'} onClick={()=>setModal({type:'permissions',item:p})} />
             <Switch className="ml-2" aria-label={`Enable ${p.name}`} checked={p.enabled} disabled={busy||c.accessMode==='direct'||!c.enabled||(p.available===false&&!p.enabled)} onCheckedChange={enabled=>action(()=>perform(`/api/projects/${p.id}/edit`,{enabled}))} />
           </div></div>)}

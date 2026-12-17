@@ -78,8 +78,8 @@ test('component CMS selections and new page/asset links reject foreign reference
  for(const value of [{selected_item_ids:['foreign']},{link_to_page_id:'foreign'},{link_to_asset_id:'foreign'}])await assert.rejects(checkOwnership(c,op,{values:[value]},site,'page'),/does not belong/);
 });
 
-test('Beta page, site and Release calls resolve the reviewed upstream family',()=>{
- for(const [family,action,beta] of [
+test('page, site, form and publishing calls resolve the reviewed upstream family on each channel',()=>{
+ for(const [family,action,expected,channels=['stable','beta']] of [
   ['data_pages_tool','list_pages','data_pages_read_tool'],
   ['data_pages_tool','create_page','data_pages_write_tool'],
   ['data_sites_tool','get_site','data_sites_read_tool'],
@@ -87,11 +87,13 @@ test('Beta page, site and Release calls resolve the reviewed upstream family',()
   ['data_pages_tool','publish_branch','data_publish_tool'],
   ['data_cms_tool','publish_collection_items','data_publish_tool'],
   ['data_cms_tool','unpublish_collection_items','data_publish_tool'],
-  ['data_releases_read_tool','get_branch_task_status','data_pages_read_tool'],
-  ['data_releases_write_tool','get_branch_task_status','data_pages_read_tool'],
+  ['data_forms_tool','list_forms','data_forms_read_tool'],
+  ['data_forms_tool','delete_form_submission','data_forms_write_tool'],
+  ['data_releases_read_tool','get_branch_task_status','data_pages_read_tool',['beta']],
+  ['data_releases_write_tool','get_branch_task_status','data_pages_read_tool',['beta']],
+  ['data_aeo_tool','get_visibility','data_aeo_read_tool',['beta']],
  ]) {
   const args={actions:[{[action]:{}}]};
-  assert.equal(upstreamTool(family,args,'beta'),beta);
-  assert.equal(upstreamTool(family,args,'stable'),family);
+  for(const channel of ['stable','beta'])assert.equal(upstreamTool(family,args,channel),channels.includes(channel)?expected:family);
  }
 });

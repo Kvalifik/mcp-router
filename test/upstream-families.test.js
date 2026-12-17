@@ -71,15 +71,11 @@ test('desktop confirmation defaults to Cancel, shows a single verified target an
  assert.equal(await confirmAction(dialog,topic),false);
 });
 
-test('backups are site-pinned and each restore needs a verified backup and fresh desktop approval', async t=>{
- const f=fixture(t);
+for (const channel of ['stable','beta']) test('backups on '+channel+' are site-pinned and each restore needs a verified backup and fresh desktop approval', async t=>{
+ const f=channel==='beta'?betaFixture(t):fixture(t);
  const read='data_site_backups_tool.get_site_backup', create='data_site_backups_tool.create_site_backup';
  const restore='data_site_restore_tool.restore_site_backup', params={backup_id:'owned'};
  const restores=()=>f.calls.filter(call=>call.action==='restore_site_backup');
- f.grant(['backups:read','backups:write','backups:restore']);
- await assert.rejects(f.read(read,params),/selected MCP channel/);
- f.c.beta={tokens:{access_token:'synthetic'},sites:f.c.sites};
- f.router.setDefaultChannel('beta');
  f.setIntercept((tool,action,p)=>{
    if(action==='list_site_backups'){
      assert.equal(p.site_id,'site');
@@ -446,8 +442,8 @@ test('editing visible connection switches preserves other grants and rejects an 
  assert.throws(() => f.router.edit('projects', 'project', {permissionEdits:{}}));
 });
 
-test('connection-wide Beta grants are explicit, revoked in flight, and never supplied by project permissions',async t=>{
- const f=fixture(t);f.grant(PERMISSIONS);f.c.beta={tokens:{access_token:'synthetic-beta'},sites:f.c.sites};f.store.data.projects.project.channel='beta';
+for (const channel of ['stable','beta']) test('connection-wide grants on '+channel+' are explicit, revoked in flight, and never supplied by project permissions',async t=>{
+ const f=channel==='beta'?betaFixture(t):fixture(t);f.grant(PERMISSIONS);
  const op='data_apps_tool.create_standalone_app',params={name:'Example app',source_url:'https://github.com/example/synthetic',branch:'main',folder_id:'workspace-folder',site_specific_access:'restricted',dry_run:true};
  await assert.rejects(f.write(op,params),/Connection permissions/);
  assert.throws(()=>f.router.edit('projects','project',{permissions:{'standalone_apps:write':true}}));
@@ -464,10 +460,9 @@ test('connection-wide Beta grants are explicit, revoked in flight, and never sup
  const {preparationId}=await f.router.call('prepare_project',{projectId:'project'});enable({});
  await assert.rejects(f.router.call('write_webflow',{projectId:'project',operationId:op,params,preparationId}));
  enable({'standalone_apps:write':true,'workspace_discovery:read':true});
- const before=f.calls.length;f.setIntercept(tool=>{if(tool==='listSites')enable({});});
- await assert.rejects(f.read('data_workspaces_tool.list_workspaces'),/policy changed/);assert.equal(f.calls.length,before);
- f.setIntercept(()=>undefined);enable({'standalone_apps:write':true});f.store.data.projects.project.channel='stable';
- await assert.rejects(f.write(op,params),/unavailable/);
+ // Beta lists sites before dispatch; on Stable the grant is revoked during the call.
+ const before=f.calls.length;f.setIntercept(tool=>{if(tool===(channel==='beta'?'listSites':'data_workspaces_tool'))enable({});});
+ await assert.rejects(f.read('data_workspaces_tool.list_workspaces'),/policy changed/);assert.equal(f.calls.length,before+(channel==='beta'?0:1));
 });
 
 test('AEO settings writes require their own grant and remain site-pinned and Beta-only',async t=>{
@@ -606,14 +601,11 @@ for (const channel of ['stable','beta']) test('library style ordering and locali
  assert.equal(f.calls.filter(c=>c.action==='set_image_asset').length,3);
 });
 
-test('Beta audits require the matching project reads, including page and locale checks', async t=>{
- const f=fixture(t);
+for (const channel of ['stable','beta']) test('audits on '+channel+' require the matching project reads, including page and locale checks', async t=>{
+ const f=channel==='beta'?betaFixture(t):fixture(t);
  const audits=CATALOG.filter(o=>o.tool==='audit_tools');
  assert.equal(audits.length,5);
  f.grant(['analyze:read']);
- for(const op of audits)await assert.rejects(f.read(op.id),/selected MCP channel/);
- f.c.beta={tokens:{access_token:'synthetic'},sites:f.c.sites};
- f.router.setDefaultChannel('beta');
  for(const op of audits)await assert.rejects(f.read(op.id),/Missing project permissions/);
  const reads=['analyze:read','assets:read','pages:read','element:read','style:read'];
  f.grant(reads);
@@ -632,8 +624,8 @@ test('Beta audits require the matching project reads, including page and locale 
  await assert.rejects(f.read(alt,{locale_id:'other'}),/does not belong/);
 });
 
-test('Beta publishing uses the new upstream tool with the same site and publish grant',async t=>{
- const f=betaFixture(t);
+for (const channel of ['stable','beta']) test('publishing on '+channel+' uses the publish tool with the same site and publish grant',async t=>{
+ const f=channel==='beta'?betaFixture(t):fixture(t);
  f.grant(['pages:write']);
  const publish='data_sites_tool.publish_site';
  await assert.rejects(f.write(publish),/Missing project permissions/);

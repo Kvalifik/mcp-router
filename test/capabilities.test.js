@@ -238,7 +238,7 @@ test('live guidance stays scoped to the selected grant and current permissions',
      listSites:async()=>authorized?[{id:site}]:[],
      listTools:async()=>{
        if(revoke)grant(router,{'agent_instructions:read':false});
-       return [{name:'data_sites_tool',description:'Live site guidance'},{name:'unknown_tool',description:'Not reviewed'}];
+       return [{name:'data_sites_read_tool',description:'Live site guidance'},{name:'unknown_tool',description:'Not reviewed'}];
      }
    };
  };
@@ -249,7 +249,7 @@ test('live guidance stays scoped to the selected grant and current permissions',
  const stable=await router.call('get_project_guidance',{projectId:'p'});
  assert.equal(stable.instructions,'stable instructions');
  assert.equal(stable.tools.length,1);
- assert(!stable.tools[0].operationIds.includes('data_sites_tool.list_sites'));
+ assert.deepEqual(stable.tools[0].operationIds,['data_sites_tool.get_site']);
  store.connection(store.data.projects.p.connectionId).beta={tokens:{access_token:'synthetic-beta'}};
  router.edit('projects','p',{channel:'beta'});
  assert.equal((await router.call('get_project_guidance',{projectId:'p'})).instructions,'beta instructions');
@@ -495,13 +495,12 @@ test('GSAP ownership reads every interaction page and rejects incomplete or malf
 });
 
 
-test('Beta slot dispatch rejects Stable and withheld permissions before reaching upstream mutations',async t=>{
+for(const channel of ['stable','beta'])test('slot dispatch on '+channel+' rejects withheld permissions before reaching upstream mutations',async t=>{
  const {router,store,calls,setIntercept}=fixture(t);
  const id='data_component_props_tool.clear_slot';
  grant(router,{'component_props:delete':true,'scripts:write':true});
- await assert.rejects(router.call('get_project_operations',{projectId:'p',operationId:id}),/selected MCP channel/);
  const connection=store.connection(router.project('p',null).connectionId);
- connection.beta={tokens:{access_token:'synthetic-beta'},sites:[{id:site}]};router.edit('projects','p',{channel:'beta'});
+ connection.beta={tokens:{access_token:'synthetic-beta'},sites:[{id:site}]};router.edit('projects','p',{channel});
  setIntercept(async(tool,args)=>{
   const action=Object.keys(args.actions?.[0]||{}).find(k=>k!=='label');
   if(action==='get_all_components')return envelope(action,{components:[{id:'owned-component',props:[]}]});

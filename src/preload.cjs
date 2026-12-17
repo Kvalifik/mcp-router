@@ -25,7 +25,7 @@ contextBridge.exposeInMainWorld('routerDesktop', {
   integratedTitleBar: ['darwin', 'win32'].includes(process.platform),
   titleBarPlatform: process.platform,
   toolbarDrag: phase => ipcRenderer.send('toolbar-drag',phase),
-  openProject: (shortName,destination) => ipcRenderer.invoke('open-project',shortName,destination),
+  openProject: (shortName,destination,region) => ipcRenderer.invoke('open-project',shortName,destination,region),
   openOAuth: url => ipcRenderer.invoke('open-oauth', url),
   setTheme: theme => ipcRenderer.invoke('set-theme',theme),
   copyClientConfig: format => ipcRenderer.invoke('copy-client-config',format),

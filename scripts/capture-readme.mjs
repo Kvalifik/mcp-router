@@ -1209,7 +1209,8 @@ try {
       })()`);
       if (result !== 'ok') throw new Error('Connection permission layout at ' + width + ': ' + result);
     }
-    const betaSwitch = '[id="workspace_discovery:read"]';
+    const betaId = 'workspace-demo-workspace-studio-workspace_aeo:read';
+    const betaSwitch = `[id="${betaId}"]`;
     // The resized demo can be inactive after a native menu closes. Restore
     // input to this window before checking real hover and keyboard events.
     app.focus({steal:true});
@@ -1219,7 +1220,7 @@ try {
     const targets = await evaluate(`(() => {
       const control = document.querySelector('${betaSwitch}'), badge = control.previousElementSibling;
       document.activeElement.blur();
-      badge.scrollIntoView({block:'nearest'});
+      badge.scrollIntoView({block:'center'});
       const center = rect => ({x:rect.x + rect.width/2, y:rect.y + rect.height/2});
       return {badge:center(badge.getBoundingClientRect()), toggle:center(control.getBoundingClientRect())};
     })()`);
@@ -1233,14 +1234,17 @@ try {
         const hit = document.elementFromPoint(${targets.toggle.x},${targets.toggle.y});
         return {text:popup?.textContent, switchId:hit?.closest('[role="switch"]')?.id};
       })()`);
-      if (hint.text !== 'Requires Beta' || hint.switchId !== 'workspace_discovery:read') throw new Error('Beta badge hit target: ' + JSON.stringify(hint));
+      if (hint.text !== 'Requires Beta' || hint.switchId !== betaId) throw new Error('Beta badge hit target: ' + JSON.stringify(hint));
       if (!verifyDirect) await saveView('beta-permissions');
       await pointer.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...targets.toggle});
       await waitFor('body:not(:has([role="tooltip"]))');
       for (const type of ['mousePressed','mouseReleased']) await pointer.sendCommand('Input.dispatchMouseEvent',{type,...targets.toggle,button:'left',clickCount:1});
       await waitFor(betaSwitch + '[aria-checked="true"]');
       if (!verifyDirect) await saveView('beta-switch');
-      await evaluate(`document.querySelector('[data-slot="dialog-close"]').focus()`);
+      await evaluate(`(() => {
+        const controls = [...document.querySelectorAll('[role="dialog"] [role="switch"]')];
+        controls[controls.findIndex(control => control.matches('${betaSwitch}')) - 1].focus();
+      })()`);
       for (const type of ['keyDown','keyUp']) await pointer.sendCommand('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
       const {root} = await pointer.sendCommand('DOM.getDocument');
       const {nodeId} = await pointer.sendCommand('DOM.querySelector',{nodeId:root.nodeId,selector:betaSwitch});

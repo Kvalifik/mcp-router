@@ -21,7 +21,10 @@ guaranteed support period.
   checks Host/Origin and CSRF headers; the renderer uses Electron isolation and sandboxing.
 - OAuth credential storage preserves the SDK's authorization-server issuer binding.
   All OAuth and MCP requests, including legacy credentials without an issuer,
-  remain restricted to `https://mcp.webflow.com` and cannot follow redirects.
+  remain restricted to Webflow's MCP server for the connection's region and cannot
+  follow redirects. US connections reach only `https://mcp.webflow.com`, and EU
+  connections only `https://mcp.eu.webflow.com`. The region is fixed when the
+  connection is created; credentials are never sent to the other region.
 - OAuth uses PKCE and browser-bound, one-use state; Stable and Beta grants are
   separate. Owner-initiated authorization, its project inventory check, and manual
   inventory sync can run while a connection is off; AI calls and background sync remain blocked.
@@ -192,7 +195,7 @@ upstream resource requests. Agent guidance still requires reading project rules
 and relevant skills, but Direct does not enforce their preparation mechanically.
 
 
-Beta slot operations verify the context page, component membership, slot prop
+Slot operations verify the context page, component membership, slot prop
 membership and (for removals) the exact default root. Instance slot mutations
 verify an exact element ID pair in a tree rooted in an owned page/component.
 Clear/removal require Component properties Delete; reset requires Write and

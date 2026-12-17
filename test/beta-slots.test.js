@@ -18,9 +18,9 @@ function fixture() {
  return {data,calls,client};
 }
 const input=action=>action==='clear_slot'||action==='reset_slot_to_default'?{element_id:{component:'component',element:'instance'},slot_name:'Content',scope_component_id:'component'}:{component_id:'component',slot_prop_id:'slot',...(action==='add_to_slot_default'?{child_component_id:'child'}:{}),...(action==='remove_from_slot_default'?{element_id:'default'}:{})};
-test('slot operations remain Beta-only with explicit destructive and custom-code permissions',()=>{
- for(const action of actions){
-  const op=operation('data_component_props_tool.'+action,'beta');assert.deepEqual(op.channels,['beta']);
+test('slot operations on either channel keep explicit destructive and custom-code permissions',()=>{
+ for(const channel of ['stable','beta'])for(const action of actions){
+  const op=operation('data_component_props_tool.'+action,channel);assert.deepEqual(op.channels,['stable','beta']);
   const {args}=prepareArguments(op,input(action),'site','page');assert.equal(args.siteId,'site');assert.equal(args.pageId,'page');
   assert.equal(allowed({permissions:{}},op),false);
   const permissions=Object.fromEntries([op.permission,...op.extraPermissions].map(k=>[k,true]));assert.equal(allowed({permissions},op),true);

@@ -2,11 +2,11 @@ import { runReadCode } from './read-code.js';
 import { RouterActivity } from './activity.js';
 import { AgentError, authorizationRequired, upstreamError, checkUpstreamResponse, upstreamDiagnostics, transientUpstreamRead } from './agent-errors.js';
 import { initializeInventory, syncProjects, setDefaults, purgeConnection } from './discovery.js';
-import { CATALOG, permissions, validatePermissions, validateWorkspacePermissions, validateConnectionPermissions, connectionPermissionEdits, operation, allowed, requirePermissions, prepareArguments, checkOwnership, resultOf, channelClient } from './permissions.js';
+import { CATALOG, permissions, validatePermissions, validateWorkspacePermissions, validateConnectionPermissions, connectionPermissionEdits, operation, allowed, requirePermissions, prepareArguments, checkOwnership, resultOf, channelClient, regionSupports } from './permissions.js';
 import { randomUUID } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { WEBFLOW_URL, webflowFetch, session, endpoint } from './oauth.js';
+import { webflowFetch, session, endpoint, regionOrigin } from './oauth.js';
 
 export function parseSiteList(response) {
   checkUpstreamResponse(response);
@@ -25,11 +25,10 @@ export function parseSiteList(response) {
   throw new Error('Unrecognized Webflow site response; no data released');
 }
 
-export async function listAuthorizedSites(client, identity, channel) {
-  const tool = channel === 'beta' ? 'data_sites_read_tool' : 'data_sites_tool';
+export async function listAuthorizedSites(client, identity) {
   const sites = []; let offset = 0;
   for (let page = 0; page < 100; page++) {
-    const result = parseSiteList(await client.callTool({ name: tool, arguments: {
+    const result = parseSiteList(await client.callTool({ name: 'data_sites_read_tool', arguments: {
       ...identity, actions: [{ label: 'Read authorized sites', list_sites: { detail: 'summary', limit: 100, offset } }]
     } }));
     sites.push(...result.sites);
@@ -42,8 +41,8 @@ export async function listAuthorizedSites(client, identity, channel) {
 
 export async function openUpstream(provider) {
   const client = new Client({ name: 'mcp-router', version: '0.7.4' });
-  const transport = new StreamableHTTPClientTransport(new URL(provider.serverUrl || WEBFLOW_URL), {
-    authProvider: provider, fetch: webflowFetch,
+  const transport = new StreamableHTTPClientTransport(new URL(provider.serverUrl || endpoint()), {
+    authProvider: provider, fetch: webflowFetch(provider.region),
     reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 }
   });
   try {
@@ -80,7 +79,7 @@ export async function openUpstream(provider) {
         }
         throw new Error('Tool discovery incomplete');
       },
-      listSites: () => listAuthorizedSites(client, identity, provider.channel),
+      listSites: () => listAuthorizedSites(client, identity),
       close: () => client.close()
     };
   } catch (error) { await client.close().catch(() => {}); throw error; }
@@ -146,12 +145,13 @@ export class Router {
     this.locks.set(id, next);
     try { return await next; } finally { if (this.locks.get(id) === next) this.locks.delete(id); }
   }
-  createConnection(name) {
+  createConnection(name, region = 'us') {
+    regionOrigin(region);
     const autoName = name === undefined || name === '';
     if (autoName) name = `Connection ${Object.keys(this.store.data.connections).length + 1}`;
     if (typeof name !== 'string' || !name.trim() || name.length > 60) throw new Error('Use a connection name of 1–60 characters');
     const id = randomUUID();
-    this.store.data.connections[id] = { id, name: name.trim(), namingPending: autoName, sourceName:null, nameOverride:autoName ? null : name.trim(), enabled: true, accessMode: 'managed', status: 'needs_authorization', sites: [] };
+    this.store.data.connections[id] = { id, name: name.trim(), namingPending: autoName, sourceName:null, nameOverride:autoName ? null : name.trim(), enabled: true, accessMode: 'managed', status: 'needs_authorization', sites: [], region };
     this.store.audit('connection_created', { connectionId: id }); return id;
   }
   setConnection(id, enabled) {
@@ -349,8 +349,9 @@ export class Router {
     const signature=()=>JSON.stringify([this.project(p.id,null),this.channel(p),workspacePolicy()]);
     const initial=signature();
     const recheck=()=>{if(signature()!==initial)throw new Error('Project policy changed during request');};
-    const available=op=>!op.channels || op.channels.includes(this.channel(p));
-    const selectedOperation=id=>{const op=operation(id,this.channel(p));if(!available(op))throw new Error('Operation unavailable on the selected MCP channel');return op;};
+    const region=this.store.connection(p.connectionId).region;
+    const available=op=>(!op.channels || op.channels.includes(this.channel(p))) && regionSupports(op,region);
+    const selectedOperation=id=>{const op=operation(id,this.channel(p));if(!regionSupports(op,region))throw new AgentError('region_unsupported','Webflow Analyze, Optimize and AEO are not available for workspaces hosted in the EU. Do not retry or treat this as missing permissions.');if(!available(op))throw new Error('Operation unavailable on the selected MCP channel');return op;};
     const requireOperation=op=>{
       if(op.scope==='connection') {
         if(workspacePolicy().connectionPermissions[op.permission]!==true)throw new AgentError('router_permission_denied','Open Connection permissions and enable the required action under Discovery and app creation.');
@@ -508,7 +509,7 @@ export class Router {
   listDirectConnections() {
     return Object.values(this.store.data.connections)
       .filter(c => !c.deletedAt && c.enabled && c.accessMode === 'direct')
-      .map(c => ({connectionId:c.id, name:c.name, accessMode:'direct',
+      .map(c => ({connectionId:c.id, name:c.name, accessMode:'direct', ...(c.region==='eu'?{region:'eu'}:{}),
         channels:['stable','beta'].map(channel=>({channel, authorized:!!(channel==='stable'?c:c.beta)?.tokens})),
         notice:'Webflow authorization determines access. Router project switches and project, workspace and account permission settings do not apply. This may include other sites and workspaces.'}));
   }
@@ -584,10 +585,11 @@ export class Router {
         return !p.deletedAt && (p.available !== false || p.enabled) && connection?.enabled && !connection.deletedAt &&
           (!query || p.name.toLowerCase().includes(query));
       });
-      const direct = projects.filter(p=>this.store.connection(p.connectionId).accessMode==='direct').map(p=>({id:p.id,name:p.name,siteId:p.siteId,connectionId:p.connectionId,accessMode:'direct',capabilities:[],nextStep:'Use list_direct_connections, get_direct_tools and call_direct_tool. Saved project permissions and enable switches do not apply.'}));
+      const region = p => this.store.connection(p.connectionId).region === 'eu' ? {region:'eu'} : {};
+      const direct = projects.filter(p=>this.store.connection(p.connectionId).accessMode==='direct').map(p=>({id:p.id,name:p.name,...region(p),siteId:p.siteId,connectionId:p.connectionId,accessMode:'direct',capabilities:[],nextStep:'Use list_direct_connections, get_direct_tools and call_direct_tool. Saved project permissions and enable switches do not apply.'}));
       const managed = projects.filter(p=>this.store.connection(p.connectionId).accessMode!=='direct');
       const approved = managed.filter(p => p.enabled && Object.values(permissions(p)).some(Boolean))
-        .map(p => ({ id:p.id, name:p.name, capabilities: Object.entries(permissions(p)).filter(([,v])=>v).map(([k])=>k) }));
+        .map(p => ({ id:p.id, name:p.name, ...region(p), capabilities: Object.entries(permissions(p)).filter(([,v])=>v).map(([k])=>k) }));
       const disabled = query && this.store.data.settings.discoverDisabledProjects !== false
         ? managed.filter(p => !p.enabled).sort((a,b) => a.name.localeCompare(b.name)).slice(0, 20)
           .map(p => ({ name:p.name, status:'disabled', nextStep:'Ask the user to enable this project in MCP Router before accessing it.' }))

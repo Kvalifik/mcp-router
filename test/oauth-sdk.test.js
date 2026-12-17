@@ -63,9 +63,12 @@ test('real SDK: two DCR clients, PKCE code exchanges, refresh rotation and persi
 });
 
 test('OAuth transport rejects foreign credential destinations before fetching', async () => {
-  await assert.rejects(webflowFetch('https://other.example/oauth/token', {
-    method: 'POST', body: 'refresh_token=synthetic-legacy-token'
-  }), /Unexpected OAuth or MCP origin/);
+  const request = { method: 'POST', body: 'refresh_token=synthetic-legacy-token' };
+  // A US connection must never send credentials to the EU deployment, or the reverse.
+  for (const [region, hosts] of [['us', ['other.example', 'mcp.eu.webflow.com']], ['eu', ['other.example', 'mcp.webflow.com']]]) {
+    for (const host of hosts) await assert.rejects(webflowFetch(region)(`https://${host}/oauth/token`, request), /Unexpected OAuth or MCP origin/);
+  }
+  assert.throws(() => webflowFetch('toString'), /Invalid Webflow region/);
 });
 
 for (const failure of ['network', 'server_error', 'invalid_grant']) {
