@@ -180,9 +180,9 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('open-licenses', async event => { if (!allowed(event)) throw new Error('Denied'); await openLicenses(); });
     ipcMain.handle('set-theme', (event,theme) => { if(allowed(event) && ['system','light','dark'].includes(theme)) nativeTheme.themeSource=theme; });
     const { projectUrl } = require('./project-links.cjs');
-    ipcMain.handle('open-project', async (event, shortName, destination) => {
+    ipcMain.handle('open-project', async (event, shortName, destination, region) => {
       if (!allowed(event)) throw new Error('Denied');
-      await shell.openExternal(projectUrl(shortName, destination));
+      await shell.openExternal(projectUrl(shortName, destination, region));
     });
     let toolbarDrag = null;
     ipcMain.on('toolbar-drag', (event, phase) => {

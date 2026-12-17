@@ -1,13 +1,13 @@
 {
-  "version": "0.12.2",
-  "reviewedAt": "2026-12-14T08:39:05.175Z",
-  "sourceDigest": "9b17b1378fc7a51c53e7a141358ddc26af37c8a380bf879a523a3df12deb3f81",
+  "version": "0.13.0-rc.1",
+  "reviewedAt": "2026-12-17T20:26:46.920Z",
+  "sourceDigest": "8fa6c46fab5ec9489cc77a80bd1757c4b98344b207f5f849eb61859bf602db8a",
   "channels": {
     "stable": {
       "status": "reviewed",
-      "toolCount": 40,
-      "snapshotSha256": "81342702fa45d6a102fd623fece45a6f793d8d9bb8505d7d0fd12e67996dd6e3",
-      "supportedOperations": 338,
+      "toolCount": 50,
+      "snapshotSha256": "8973fbd39c590dfeb40b61a9a55ddd5eba672e4cc7a2d0540687711f632895ef",
+      "supportedOperations": 358,
       "missing": [],
       "outdated": [],
       "deferred": [],
@@ -46,7 +46,7 @@
     "beta": {
       "status": "reviewed",
       "toolCount": 52,
-      "snapshotSha256": "6cfdcbffc59bd7f184a3e7751b4f812ed27babb742f8c5099f1ea02ebfd16dc0",
+      "snapshotSha256": "b4ab7798a91e76b9cb57e801bdb0f4fd9e226355637bb3054b44bb981038f20c",
       "supportedOperations": 393,
       "missing": [],
       "outdated": [],

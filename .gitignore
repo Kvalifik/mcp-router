@@ -279,3 +279,4 @@ public/
 !test/november-capabilities.test.js
 
 !/src/update-cache.cjs
+!/test/eu-region.test.js

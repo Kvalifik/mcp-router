@@ -1,6 +1,72 @@
 """Build a pinned action catalog from a reviewed Webflow tools/list snapshot."""
 import json,sys,copy
 from pathlib import Path
+if sys.argv[1]=='--refresh-0130':
+ # MCP 2.4: Stable gains the reviewed Beta tools and deprecates the combined
+ # Sites, Pages, Forms and CMS publishing tools. IDs and grants do not change.
+ import hashlib
+ if len(sys.argv)!=4:raise ValueError('Supply full Stable and Beta snapshots')
+ catalog=json.loads(Path('src/catalog.json').read_text())
+ stable,beta=[{t['name']:t for t in json.load(open(f))} for f in sys.argv[2:4]]
+ for tools,expected in [(stable,'a9d55a671df3e52fb16a0a88b688a2cc282e340d58a6f2dcf2e9b73c1fd0ca0b'),(beta,'b112deabd7c1ed8acddfff62f46acf5ab9d82c64864130ffd6fd48cc1ba3ff9c')]:
+  if hashlib.sha256(json.dumps(tools,sort_keys=True).encode()).hexdigest()!=expected:
+   raise ValueError('Review changed Webflow definitions before refreshing 0.13.0')
+ def entries(tools,name):
+  items=tools[name]['inputSchema']['properties'].get('actions',{}).get('items',{})
+  return {k:v for variant in items.get('anyOf',items.get('oneOf',[items])) for k,v in variant.get('properties',{}).items() if k!='label'}
+ def targets(tools,name):
+  props=tools[name]['inputSchema']['properties']
+  return ('siteId' if 'siteId' in props else None,'pageId' in props)
+ retired={'data_sites_tool','data_pages_tool','data_forms_tool'}
+ retired_ids={'data_cms_tool.publish_collection_items','data_cms_tool.unpublish_collection_items'}
+ # These two definitions intentionally differ from the upstream export.
+ corrected={'data_cms_tool.create_collection_items','data_libraries_tool.get_library_push_status',
+            'data_libraries_tool.push_library_updates','data_libraries_tool.update_library_settings'}
+ promoted=0
+ for op in catalog:
+  if op.get('upstreamAlias') or op['builder'] or op['direct']:continue
+  names=op.get('channelTools',{})
+  beta_tool=names.get('beta',op['tool'])
+  if op['tool'] in retired or op['id'] in retired_ids:
+   if entries(stable,op['tool'])[op['action']]!=entries(stable,beta_tool)[op['action']]:raise ValueError('Review replacement: '+op['id'])
+   names={**names,'stable':beta_tool};op['channelTools']=names
+  stable_tool=names.get('stable',op['tool'])
+  on_stable=stable_tool in stable and op['action'] in entries(stable,stable_tool)
+  on_beta=beta_tool in beta and op['action'] in entries(beta,beta_tool)
+  channels=op.get('channels',['stable','beta'])
+  if on_stable and 'stable' not in channels:
+   if entries(stable,stable_tool)[op['action']]!=entries(beta,beta_tool)[op['action']]:
+    raise ValueError('Review channel differences: '+op['id'])
+   op['channels']=channels=['stable','beta'];promoted+=1
+  if on_stable!=('stable' in channels) or on_beta!=('beta' in channels):raise ValueError('Review availability: '+op['id'])
+  for present,tools,name in [(on_stable,stable,stable_tool),(on_beta,beta,beta_tool)]:
+   if present and targets(tools,name)!=(op['topSite'],op['page']):raise ValueError('Review targeting: '+op['id'])
+  if op['id'] in corrected:
+   if op['id']=='data_cms_tool.create_collection_items':
+    def corrected_cms(tools):
+     schema=copy.deepcopy(entries(tools,op['tool'])[op['action']])
+     request=schema['properties']['request']['properties']
+     for field in [request['items']['items']['properties']['fieldData'],request['fieldData']['items']]:
+      record,required=field['allOf']
+      if record.get('additionalProperties')!={} or set(required.get('properties',{}))!={'name','slug'} or required.get('additionalProperties') is not False:
+       raise ValueError('Review the CMS fieldData correction')
+      del required['additionalProperties']
+     return schema
+    op['schema']=corrected_cms(stable);op['channelSchemas']={'beta':corrected_cms(beta)}
+   continue
+  available=[entries(tools,name)[op['action']] for present,tools,name in [(on_stable,stable,stable_tool),(on_beta,beta,beta_tool)] if present]
+  op['schema']=available[0]
+  op.pop('channelSchemas',None)
+  if len(available)==2 and available[0]!=available[1]:op['channelSchemas']={'beta':available[1]}
+ if promoted not in (0,19):raise ValueError('Review promoted Stable actions')
+ # The standalone alias omits site_id; its definition must still derive from create_app.
+ create=next(op for op in catalog if op['id']=='data_apps_tool.create_app')
+ alias=next(op for op in catalog if op['id']=='data_apps_tool.create_standalone_app')
+ expected=copy.deepcopy(create['schema']);del expected['properties']['site_id']
+ if 'channelSchemas' in create or alias['schema']!=expected:raise ValueError('Review standalone app alias')
+ alias['channels']=['stable','beta']
+ Path('src/catalog.json').write_text(json.dumps(catalog,indent=2)+'\n')
+ print(len(catalog),'reviewed operations');sys.exit(0)
 if sys.argv[1]=='--refresh-0122':
  import hashlib
  if len(sys.argv)!=4:raise ValueError('Supply full Stable and Beta snapshots')

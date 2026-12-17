@@ -1,6 +1,6 @@
 # Privacy notice
 
-Last updated: 24 November 2026
+Last updated: 17 December 2026
 
 ## Publisher and contact
 
@@ -28,7 +28,8 @@ computer: Webflow and your AI client receive the information needed for calls.
 OAuth registration and authorization communicate with Webflow. Registration
 metadata includes a local connection label, endpoint selection, and a short
 connection identifier. Requests and necessary credentials go to Webflow's MCP
-service. Project data, instructions, operation arguments, and responses may
+service for the hosting region you choose for the connection (US or EU). This
+choice does not control where your AI client processes data. Project data, instructions, operation arguments, and responses may
 pass between Webflow and the AI client you connect. That client may send data
 to its own cloud/model provider according to its configuration and terms.
 MCP Router does not control those providers' retention or training policies.

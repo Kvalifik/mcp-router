@@ -22,7 +22,7 @@ test('real MCP stdio client enforces live policy through the daemon', async t =>
     instructions:`Webflow server guidance revision ${revision}`,
     guide:{content:[{type:'text',text:`Webflow guide revision ${revision}`}]},
     listTools:async()=>[
-      {name:'data_sites_tool',title:'Webflow sites',description:`Site guidance revision ${revision}`},
+      {name:'data_sites_read_tool',title:'Webflow sites',description:`Site guidance revision ${revision}`},
       {name:'data_cms_tool',description:'CMS access is not granted'},
       {name:'new_unreviewed_tool',description:'Unreviewed capability'}
     ],

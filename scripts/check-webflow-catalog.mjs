@@ -8,6 +8,11 @@ const builders = new Set(['data_element_builder', 'data_component_builder', 'dat
 
 export function compareCatalog(snapshot, catalog, channel) {
   catalog=catalog.filter(op=>!op.upstreamAlias);
+  // Webflow keeps deprecated tools beside their replacements for a while. Accept
+  // an old action only while it is identical to the replacement the router calls.
+  const superseded=new Map(catalog.filter(op=>op.channelTools?.[channel]&&(!op.channels||op.channels.includes(channel)))
+    .map(op=>[op.id,{schema:op.channelSchemas?.[channel]||op.schema,topSite:op.topSite,page:op.page,builder:op.builder,direct:op.direct}]));
+  const supersededTools=new Set([...superseded.keys()].map(id=>id.split('.')[0]));
   // channelTools records a reviewed upstream rename for one channel; IDs and grants stay stable.
   if(channel) catalog=catalog.filter(op=>!op.channels || op.channels.includes(channel)).map(op=>{const tool=op.channelTools?.[channel];return {...op,...(tool?{tool,id:`${tool}.${op.action}`}:{}),schema:op.channelSchemas?.[channel]||op.schema};});
   const tools = Array.isArray(snapshot) ? snapshot : snapshot?.tools;
@@ -19,7 +24,7 @@ export function compareCatalog(snapshot, catalog, channel) {
     if (excluded.has(tool.name)) continue;
     const props = tool.inputSchema.properties;
     const items = props.actions?.items;
-    const known = catalog.some(op => op.tool === tool.name);
+    const known = supersededTools.has(tool.name) || catalog.some(op => op.tool === tool.name);
     // Unknown tool shapes need explicit review, not a guessed read/write permission.
     if (!known) { unclassifiedTools.push(tool.name); continue; }
     const builder = builders.has(tool.name);
@@ -39,7 +44,9 @@ export function compareCatalog(snapshot, catalog, channel) {
       if (action === 'list_sites') continue;
       const id = `${tool.name}.${action}`;
       if (upstream.has(id)) throw Error('Duplicate upstream action');
-      upstream.set(id, { schema, topSite: 'siteId' in props ? 'siteId' : null, page: 'pageId' in props, builder, direct: !items });
+      const entry = { schema, topSite: 'siteId' in props ? 'siteId' : null, page: 'pageId' in props, builder, direct: !items };
+      if (superseded.has(id) && isDeepStrictEqual(entry, superseded.get(id))) continue;
+      upstream.set(id, entry);
     }
   }
   const pinned = new Map(catalog.map(op => [op.id, op]));

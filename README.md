@@ -14,6 +14,7 @@ same time through one MCP connection, with access controls for each project.
 - **See what the router is doing.** Click the header graph in either window to open Activity. See totals by connection and project over the last 1, 5, or 15 minutes, select a bar to inspect a burst, or scroll down for your weekly rhythm.
 - **Open the site or Designer directly.** Jump from a project in the app to its website or Webflow Designer.
 - **Switch between Stable and Beta quickly.** Choose which MCP version a project uses once you’ve authorized both.
+- **Connect US and EU workspaces.** Add a connection for each Webflow hosting region and use both side by side.
 - **Connect your AI apps with one click.** Set up the connection for Codex, Claude Desktop, Claude Code, Cursor, VS Code, Gemini CLI, or Antigravity, then follow the app’s restart or reload instructions.
 - **Run it locally, for free.** No Kvalifik account, subscription, paid tiers, or feature limits.
 

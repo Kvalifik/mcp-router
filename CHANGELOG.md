@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.0-rc.1 — EU workspaces and more on Stable
+
+Connect Webflow workspaces hosted in the EU, and use backups, site audits and more without switching to Beta.
+
+### What’s new
+
+- **EU-hosted workspaces.** Choose **EU (eu.webflow.com)** when adding a connection. US and EU connections work side by side. Webflow does not offer Analyze, Optimize or AEO for EU workspaces.
+- **Backups and restore on Stable.** View and create backups or restore an entire site. The switches start off, and the desktop app asks before each restore. Projects where you already turned them on for Beta can now use them on Stable too.
+- **Site audits on Stable.** Check accessibility, missing alt text, page settings, checkout fields and invalid styles.
+- **More Stable tools.** Edit component slot defaults, import an image from a public URL, list page folders, list workspaces and create standalone Cloud apps, each with its existing permission.
+- **Ready for Webflow’s tool changes.** Sites, pages, forms and publishing use Webflow’s replacement tools on Stable, with the same permissions as before.
+
+If you go back to an earlier version, delete any EU connections first.
+
 ## 0.12.2 — More reliable startup and new Webflow controls
 
 MCP Router can recover automatically when an old lock file would otherwise prevent it from opening.

@@ -47,3 +47,15 @@ test('channel-specific schemas are compared only against the selected channel',(
  assert.deepEqual(compareCatalog(snapshot(betaSchema),[op],'beta').changed,[]);
  assert.equal(compareCatalog(snapshot(betaSchema),[op],'stable').changed.length,1);
 });
+
+test('a deprecated upstream tool is accepted only while it matches the replacement in use',()=>{
+ const replaced=[{...catalog[0],action:'list_items',channelTools:{stable:'data_example_read_tool'}}];
+ const replacement={...tool({list_items:schema}),name:'data_example_read_tool'};
+ const clean={added:[],changed:[],removed:[],unclassifiedTools:[]};
+ assert.deepEqual(compareCatalog([tool({list_items:schema}),replacement],replaced,'stable'),clean);
+ assert.deepEqual(compareCatalog([replacement],replaced,'stable'),clean,'removal of the old tool is expected');
+ assert.deepEqual(compareCatalog([tool({list_items:schema}),tool({list_items:schema,new_action:schema}),replacement].slice(1),replaced,'stable').added,['data_example_tool.new_action']);
+ const diverged={...schema,properties:{...schema.properties,target_site:{type:'string'}}};
+ assert.deepEqual(compareCatalog([tool({list_items:diverged}),replacement],replaced,'stable').added,['data_example_tool.list_items']);
+ assert.deepEqual(compareCatalog([tool({list_items:schema})],replaced,'stable').removed,['data_example_read_tool.list_items']);
+});
